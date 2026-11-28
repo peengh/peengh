@@ -12,8 +12,10 @@ echo "Scrape started: $(date)" >> "$LOG_FILE"
 
 cd "$REPO_DIR"
 
-# Activate virtual environment if it exists
-if [ -d "venv/bin" ]; then
+# Activate the current virtual environment
+if [ -d "env/bin" ]; then
+    source env/bin/activate
+elif [ -d "venv/bin" ]; then
     source venv/bin/activate
 fi
 
