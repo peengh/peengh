@@ -124,7 +124,8 @@ def build_product_faqs(product, specifications, offers, history):
     price_summary = summarize_offers(offers, product.get("price_pta_status"))
     current_offers = price_summary["offers"]
     price_category = {
-        "approved": "PTA-approved", "non_pta": "non-PTA", "unknown": "PTA-unspecified",
+        "approved": "PTA-approved", "likely_approved": "likely PTA-approved (estimated)",
+        "non_pta": "non-PTA", "unknown": "PTA-unspecified",
     }[price_summary["price_pta_status"]]
     faqs = []
 

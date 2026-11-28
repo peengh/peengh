@@ -60,6 +60,7 @@ def extract_color(title):
 def extract_model_key(title, brand):
     """Extract normalized model key from title."""
     t = title.upper()
+    t = re.sub(r"(?<=\w)\s*\+", " PLUS ", t)
     # Remove brand
     t = t.replace(brand.upper(), "").strip()
     # Remove storage/RAM
@@ -216,7 +217,10 @@ def flag_stale_images():
         UPDATE product_images
         SET is_active = 0
         WHERE is_active = 1
-          AND source IN ('telex', 'mega', 'priceoye', 'shophive', 'homeshopping', 'retailer')
+          AND source IN (
+              'telex', 'mega', 'priceoye', 'shophive', 'homeshopping',
+              'whatmobile', 'samsung', 'jazz', 'zong', 'retailer'
+          )
           AND last_seen_at < datetime('now', '-45 days')
     """)
     count = cursor.rowcount

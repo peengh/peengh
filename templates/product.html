@@ -146,7 +146,7 @@
     <p class="text-lg font-extrabold text-peengh-teal">Rs {{ "{:,}".format(product.lowest_price) if product.lowest_price else "N/A" }}</p>
   </div>
   <a href="{{ primary_offer.url }}" target="_blank" rel="noopener" class="bg-peengh-navy text-white px-5 py-2.5 rounded-xl text-sm font-semibold tap-target hover:bg-peengh-amber transition">
-    Go to Store
+    {{ 'View Source' if primary_offer.retailer_slug == 'whatmobile' else 'Go to Store' }}
   </a>
 </div>
 <!-- Spacer for sticky bar -->

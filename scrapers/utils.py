@@ -242,6 +242,18 @@ def check_price(store_slug, product_url):
     elif store_slug in ("homeshopping", "homeshopping.pk"):
         from .homeshopping import check_price as _fn
         return _fn(product_url)
+    elif store_slug in ("whatmobile", "whatmobile.com.pk"):
+        from .whatmobile import check_price as _fn
+        return _fn(product_url)
+    elif store_slug in ("samsung", "samsung.com"):
+        from .samsung import check_price as _fn
+        return _fn(product_url)
+    elif store_slug in ("jazz", "jazz.com.pk"):
+        from .jazz import check_price as _fn
+        return _fn(product_url)
+    elif store_slug in ("zong", "zong.com.pk"):
+        from .zong import check_price as _fn
+        return _fn(product_url)
     else:
         return {"error": f"Unknown store: {store_slug}", "url": product_url}
 

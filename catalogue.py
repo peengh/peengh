@@ -62,6 +62,8 @@ SMARTPHONE_BRANDS = {
     "Infinix", "Tecno", "RedMagic",
 }
 
+FEATURE_PHONE_BRANDS = {"E-Tachi", "Calme", "Club"}
+
 OTHER_DEVICE_TERMS = (
     "adapter", "cable", "case", "cover", "charger", "charging cable",
     "earbud", "earphone", "headphone", "handsfree", "smartwatch",
@@ -148,6 +150,7 @@ def _clean_model_text(title, brand):
         text = re.sub(r"\b{}\b".format(re.escape(term)), " ", text, flags=re.I)
     for color in COLORS:
         text = re.sub(r"\b{}\b".format(re.escape(color)), " ", text, flags=re.I)
+    text = re.sub(r"(?<=\w)\s*\+", " PLUS ", text)
     text = re.sub(r"[^\w\s]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     for raw, canonical in MODEL_LINE_NAMES.items():
@@ -183,6 +186,8 @@ def classify_device(title, brand, ram=None, storage=None, lowest_price=0, specif
     lowered = (title or "").lower()
     if any(term in lowered for term in OTHER_DEVICE_TERMS):
         return "other_devices"
+    if brand in FEATURE_PHONE_BRANDS:
+        return "feature_phones"
     if re.search(r"\b(feature phone|keypad|button phone|2g)\b", lowered):
         return "feature_phones"
     if ram or storage or (specifications or {}).get("chipset"):
@@ -242,6 +247,12 @@ def sync_catalogue_master(conn):
             """, (brand_id, model_name, normalized_key, category, now))
             model_id = cursor.lastrowid
 
+        if brand in FEATURE_PHONE_BRANDS:
+            category = "feature_phones"
+            conn.execute(
+                "UPDATE models SET device_category = ?, updated_at = ? WHERE id = ?",
+                (category, now, model_id),
+            )
         title = canonical_product_title(model_name, product["ram"], product["storage"])
         variant_key = model_key(title, brand, product["storage"])
         conn.execute("""

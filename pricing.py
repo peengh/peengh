@@ -1,6 +1,7 @@
-PTA_PRIORITY = ("approved", "non_pta", "unknown")
+PTA_PRIORITY = ("approved", "likely_approved", "non_pta", "unknown")
 PTA_LABELS = {
     "approved": "PTA approved",
+    "likely_approved": "Likely PTA-approved — estimated from price similarity",
     "non_pta": "Non-PTA — registration cost not included",
     "unknown": "PTA status not specified",
 }
@@ -59,7 +60,58 @@ def annotate_offers(offers, status=None):
     return offers
 
 
+def infer_likely_pta_status(conn, product_id):
+    rows = conn.execute("""
+        SELECT o.id, o.price, o.pta_status, r.slug AS retailer_slug,
+               p.device_category
+        FROM offers o
+        JOIN retailers r ON r.id = o.retailer_id
+        JOIN products p ON p.id = o.product_id
+        WHERE o.product_id = ? AND o.in_stock = 1 AND o.price > 100000
+    """, (product_id,)).fetchall()
+    if not rows or rows[0]["device_category"] != "smartphones":
+        return 0
+    reference_prices = [
+        row["price"] for row in rows
+        if row["retailer_slug"] == "priceoye" and row["pta_status"] == "approved"
+    ]
+    reference = min(reference_prices) if reference_prices else 0
+    eligible_ids = {
+        row["id"] for row in rows
+        if reference and row["retailer_slug"] != "priceoye"
+        and row["pta_status"] in {"unknown", "likely_approved"}
+        and abs(row["price"] - reference) / reference < 0.05
+    }
+    inferred_ids = [
+        row["id"] for row in rows
+        if row["id"] in eligible_ids and row["pta_status"] == "unknown"
+    ]
+    reverted_ids = [
+        row["id"] for row in rows
+        if row["pta_status"] == "likely_approved" and row["id"] not in eligible_ids
+    ]
+    conn.executemany(
+        "UPDATE offers SET pta_status = 'likely_approved' WHERE id = ?",
+        [(offer_id,) for offer_id in inferred_ids],
+    )
+    conn.executemany(
+        "UPDATE offers SET pta_status = 'unknown' WHERE id = ?",
+        [(offer_id,) for offer_id in reverted_ids],
+    )
+    changed_ids = inferred_ids + reverted_ids
+    if changed_ids:
+        placeholders = ",".join("?" for _ in changed_ids)
+        conn.execute(f"""
+            UPDATE price_history SET pta_status = (
+                SELECT o.pta_status FROM offers o WHERE o.id = price_history.offer_id
+            )
+            WHERE date = date('now') AND offer_id IN ({placeholders})
+        """, changed_ids)
+    return len(changed_ids)
+
+
 def refresh_product_price_summary(conn, product_id):
+    infer_likely_pta_status(conn, product_id)
     rows = conn.execute("""
         SELECT COALESCE(NULLIF(pta_status, ''), 'unknown') AS pta_status,
                MIN(price) AS lowest_price, MAX(price) AS highest_price,

@@ -18,6 +18,7 @@ from catalogue import (
 )
 from database import DATABASE, get_db, init_db, seed_retailers, seed_official_images, slugify
 from pricing import refresh_product_price_summary
+from specification_quality import apply_specification_overrides
 from scrapers.utils import classify_pta_status, parse_ram, parse_storage
 from scrapers.feeds import configured_feeds, fetch_feed
 from scrapers.telex import scrape_category as scrape_telex
@@ -25,6 +26,10 @@ from scrapers.mega import scrape_category as scrape_mega
 from scrapers.priceoye import crawl_mobiles as scrape_priceoye
 from scrapers.shophive import scrape_category as scrape_shophive
 from scrapers.homeshopping import scrape_category as scrape_homeshopping
+from scrapers.whatmobile import crawl_mobiles as scrape_whatmobile
+from scrapers.samsung import crawl_mobiles as scrape_samsung
+from scrapers.jazz import scrape_category as scrape_jazz
+from scrapers.zong import scrape_devices as scrape_zong
 
 STRICT_NON_PHONE = [
     "laptop", "macbook", "notebook", "chromebook",
@@ -60,6 +65,10 @@ RETAILER_SCRAPERS = {
     "priceoye": ("PriceOye", scrape_priceoye),
     "shophive": ("Shophive", lambda: scrape_shophive("mobile-phones", limit=150)),
     "homeshopping": ("HomeShopping", lambda: scrape_homeshopping("mobile-phones", limit=150)),
+    "whatmobile": ("WhatMobile", scrape_whatmobile),
+    "samsung": ("Samsung", scrape_samsung),
+    "jazz": ("Jazz", scrape_jazz),
+    "zong": ("Zong", scrape_zong),
 }
 
 
@@ -333,6 +342,7 @@ def apply_updates(groups, retailers, successful_stores):
             for product_id in {row["product_id"] for row in stale_offers}:
                 _update_prices(cursor, product_id)
         sync_catalogue_master(db)
+        apply_specification_overrides(db)
         db.commit()
     except Exception:
         db.rollback()

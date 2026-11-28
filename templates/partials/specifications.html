@@ -1,5 +1,6 @@
 {% set current_offers = offers|selectattr('in_stock')|list %}
 {% set approved = current_offers|selectattr('pta_status', 'equalto', 'approved')|list %}
+{% set likely = current_offers|selectattr('pta_status', 'equalto', 'likely_approved')|list %}
 {% set non_pta = current_offers|selectattr('pta_status', 'equalto', 'non_pta')|list %}
 {% set unknown = current_offers|selectattr('pta_status', 'equalto', 'unknown')|list %}
 <div class="mt-4 bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
@@ -25,7 +26,9 @@
     <div class="py-2.5 border-b border-gray-50">
       <span class="block text-xs text-gray-500 mb-1">PTA status</span>
       <span class="block text-sm font-medium text-gray-800 leading-relaxed">
-        {% if approved and non_pta %}Varies: PTA-approved and non-PTA listings are available
+        {% if approved and likely %}PTA-approved listings and price-based likely-approved estimates are available
+        {% elif likely %}Some listings are estimated as likely PTA-approved from price similarity; verify before buying
+        {% elif approved and non_pta %}Varies: PTA-approved and non-PTA listings are available
         {% elif approved and unknown %}PTA-approved at some stores; unspecified at others
         {% elif non_pta and unknown %}Non-PTA at some stores; unspecified at others
         {% elif approved %}PTA-approved listings available

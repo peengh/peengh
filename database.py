@@ -10,7 +10,7 @@ from datetime import datetime
 
 from catalogue import classify_condition, classify_warranty, sync_catalogue_master
 from pricing import refresh_all_product_price_summaries
-from specification_quality import is_usable_chipset
+from specification_quality import apply_specification_overrides, is_usable_chipset
 
 DATABASE = os.environ.get("DATABASE_PATH", "peengh.db")
 
@@ -324,6 +324,7 @@ def init_db():
         )
     """)
     sync_catalogue_master(conn)
+    apply_specification_overrides(conn)
     cursor.execute("DELETE FROM products WHERE device_category = 'other_devices'")
     cursor.execute("""
         UPDATE product_images SET is_active = 0
@@ -410,6 +411,10 @@ def seed_retailers():
         ("PriceOye", "priceoye", "priceoye.pk"),
         ("Shophive", "shophive", "shophive.com"),
         ("HomeShopping", "homeshopping", "homeshopping.pk"),
+        ("WhatMobile", "whatmobile", "whatmobile.com.pk"),
+        ("Samsung", "samsung", "samsung.com"),
+        ("Jazz", "jazz", "jazz.com.pk"),
+        ("Zong", "zong", "zong.com.pk"),
     ]
     for name, slug, domain in retailers:
         cursor.execute(

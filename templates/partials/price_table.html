@@ -20,6 +20,7 @@
         <td class="py-3 px-3">
           <div class="flex items-center gap-2">
             <span class="font-semibold text-gray-800">{{ o.retailer_name }}</span>
+            {% if o.retailer_slug == 'whatmobile' %}<span class="text-[10px] text-gray-500">Price reference</span>{% endif %}
             {% if o.is_lowest %}
             <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">LOWEST</span>
             {% endif %}
@@ -33,6 +34,8 @@
         <td class="py-3 px-3">
           {% if o.pta_status == 'approved' %}
           <span class="text-xs font-medium text-green-700">Approved</span>
+          {% elif o.pta_status == 'likely_approved' %}
+          <span class="text-xs font-medium text-teal-700">Likely approved (estimated)</span>
           {% elif o.pta_status == 'non_pta' %}
           <span class="text-xs font-medium text-amber-700">Non-PTA</span>
           {% else %}
@@ -57,7 +60,7 @@
         </td>
         <td class="py-3 px-3 text-right">
           <a href="{{ o.url }}" target="_blank" rel="noopener" class="inline-block bg-peengh-navy text-white text-xs font-semibold px-4 py-2 rounded-lg tap-target hover:bg-peengh-amber transition">
-            Go to Store
+            {{ 'View Source' if o.retailer_slug == 'whatmobile' else 'Go to Store' }}
           </a>
         </td>
       </tr>
@@ -73,6 +76,7 @@
     <div class="flex items-center justify-between mb-2">
       <div class="flex items-center gap-2">
         <span class="font-semibold text-sm text-gray-800">{{ o.retailer_name }}</span>
+        {% if o.retailer_slug == 'whatmobile' %}<span class="text-[10px] text-gray-500">Price reference</span>{% endif %}
         {% if o.is_lowest %}
         <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">LOWEST</span>
         {% endif %}
@@ -88,8 +92,8 @@
         Rs {{ "{:,}".format(o.price) }}
       </span>
     </div>
-    <div class="mb-2 text-[10px] font-medium {% if o.pta_status == 'approved' %}text-green-700{% elif o.pta_status == 'non_pta' %}text-amber-700{% else %}text-gray-400{% endif %}">
-      {% if o.pta_status == 'approved' %}PTA approved{% elif o.pta_status == 'non_pta' %}Non-PTA — registration may be required{% else %}PTA status not specified{% endif %}
+    <div class="mb-2 text-[10px] font-medium {% if o.pta_status == 'approved' %}text-green-700{% elif o.pta_status == 'likely_approved' %}text-teal-700{% elif o.pta_status == 'non_pta' %}text-amber-700{% else %}text-gray-400{% endif %}">
+      {% if o.pta_status == 'approved' %}PTA approved{% elif o.pta_status == 'likely_approved' %}Likely PTA-approved — estimated from price similarity{% elif o.pta_status == 'non_pta' %}Non-PTA — registration may be required{% else %}PTA status not specified{% endif %}
     </div>
     {% if o.warranty != 'unknown' or o.condition != 'unknown' %}
     <div class="mb-2 flex flex-wrap gap-x-2 text-[10px] text-gray-500">
@@ -100,7 +104,7 @@
     <div class="flex items-center justify-between">
       <span class="text-[10px] text-gray-400">Updated {{ human_time_ago(o.last_checked) }}</span>
       <a href="{{ o.url }}" target="_blank" rel="noopener" class="bg-peengh-navy text-white text-xs font-semibold px-4 py-2 rounded-lg tap-target hover:bg-peengh-amber transition">
-        Go to Store
+        {{ 'View Source' if o.retailer_slug == 'whatmobile' else 'Go to Store' }}
       </a>
     </div>
   </div>

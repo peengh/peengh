@@ -1,6 +1,8 @@
 import json
 import re
 
+from catalogue import FEATURE_PHONE_BRANDS
+
 
 BUDGET_OPTIONS = (
     (30000, "Under Rs 30,000"),
@@ -8,8 +10,16 @@ BUDGET_OPTIONS = (
     (100000, "Rs 50,000–100,000"),
     (150000, "Rs 100,000–150,000"),
     (250000, "Rs 150,000–250,000"),
-    (1000000, "Above Rs 250,000"),
+    (0, "Above Rs 250,000"),
 )
+BUDGET_RANGES = {
+    30000: (None, 30000),
+    50000: (30000, 50000),
+    100000: (50000, 100000),
+    150000: (100000, 150000),
+    250000: (150000, 250000),
+    0: (250000, None),
+}
 
 PRIORITY_OPTIONS = {
     "camera": "Camera",
@@ -17,7 +27,6 @@ PRIORITY_OPTIONS = {
     "battery": "Battery life",
     "display": "Display quality",
     "longevity": "Use for several years",
-    "value": "Value for money",
 }
 
 BRAND_OPTIONS = {
@@ -79,7 +88,6 @@ def _natural_language_preferences(text):
         (("gaming", "performance", "fast", "smooth"), "performance"),
         (("display", "screen", "amoled"), "display"),
         (("three years", "3 years", "four years", "4 years", "last", "future"), "longevity"),
-        (("value", "budget friendly", "worth"), "value"),
     ):
         if any(term in lowered for term in terms):
             priorities.append(priority)
@@ -132,9 +140,11 @@ def parse_preferences(args):
     explicit_priorities = [item for item in args.getlist("priorities") if item in PRIORITY_OPTIONS]
 
     try:
-        budget = int(args.get("budget", ""))
+        budget_choice = int(args.get("budget", ""))
     except (TypeError, ValueError):
-        budget = None
+        budget_choice = None
+    if budget_choice not in BUDGET_RANGES:
+        budget_choice = None
     try:
         storage = int(args.get("storage", ""))
     except (TypeError, ValueError):
@@ -152,9 +162,14 @@ def parse_preferences(args):
     if pta not in {"approved", "any", "both"}:
         pta = "approved"
 
+    budget_min, budget_max = BUDGET_RANGES.get(
+        budget_choice, (None, inferred["budget_max"])
+    )
     return {
         "needs": needs,
-        "budget_max": budget or inferred["budget_max"],
+        "budget_choice": budget_choice,
+        "budget_min": budget_min,
+        "budget_max": budget_max,
         "priorities": explicit_priorities or inferred["priorities"],
         "storage": storage or inferred["storage"],
         "brand": brand,
@@ -217,21 +232,54 @@ def _chipset_score(chipset):
     return 0.55
 
 
+def _camera_score(metrics):
+    text = metrics["specs"].get("camera", "").lower()
+    megapixels = metrics["camera_mp"]
+    if not text and not megapixels:
+        return None
+    score = 0.1 + (0.4 * min(megapixels / 50, 1) if megapixels else 0)
+    if megapixels and megapixels >= 100:
+        score += 0.05
+    if megapixels and megapixels >= 200:
+        score += 0.05
+    rear_text = text.split("front:", 1)[0]
+    camera_count = len(re.findall(r"\d+(?:\.\d+)?\s*mp", rear_text))
+    score += 0.1 if camera_count >= 3 else 0.04 if camera_count == 2 else 0
+    if "periscope" in rear_text:
+        score += 0.15
+    elif "telephoto" in rear_text:
+        score += 0.1
+    if re.search(r"ultra\s*wide", rear_text):
+        score += 0.1
+    elif "wide angle" in rear_text:
+        score += 0.04
+    if re.search(r"\bois\b|optical image stabil", rear_text):
+        score += 0.05
+    return min(score, 1)
+
+
 def _scores(metrics):
     display = metrics["display"].lower()
     display_score = None
     if display:
-        display_score = 0.5
+        display_score = 0.3
         if any(term in display for term in ("oled", "amoled", "retina")):
-            display_score += 0.28
+            display_score += 0.25
         if metrics["refresh_rate"] and metrics["refresh_rate"] >= 120:
-            display_score += 0.22
+            display_score += 0.15
         elif metrics["refresh_rate"] and metrics["refresh_rate"] >= 90:
-            display_score += 0.12
+            display_score += 0.08
+        resolutions = [tuple(map(int, match)) for match in re.findall(r"(\d{3,4})\s*x\s*(\d{3,4})", display)]
+        if any(min(resolution) >= 1400 for resolution in resolutions):
+            display_score += 0.15
+        elif any(min(resolution) >= 1080 for resolution in resolutions):
+            display_score += 0.08
+        brightness = max([int(value) for value in re.findall(r"(\d{3,4})\s*nits", display)], default=0)
+        display_score += 0.1 if brightness >= 2000 else 0.05 if brightness >= 1000 else 0
     ram = metrics["ram"]
     storage = metrics["storage"]
     return {
-        "camera": min(metrics["camera_mp"] / 108, 1) if metrics["camera_mp"] else None,
+        "camera": _camera_score(metrics),
         "battery": min(metrics["battery_mah"] / 6000, 1) if metrics["battery_mah"] else None,
         "performance": _chipset_score(metrics["chipset"]),
         "display": min(display_score, 1) if display_score is not None else None,
@@ -240,9 +288,9 @@ def _scores(metrics):
 
 
 def _weights(preferences):
-    weights = {key: 0.55 for key in PRIORITY_OPTIONS}
+    weights = {key: 0.25 for key in PRIORITY_OPTIONS}
     for priority in preferences["priorities"]:
-        weights[priority] = 1.8
+        weights[priority] = 3.0
     use = preferences["use"]
     if use == "photography":
         weights["camera"] *= 1.35
@@ -255,28 +303,34 @@ def _weights(preferences):
         weights["display"] *= 1.2
         weights["battery"] *= 1.15
     if not preferences["priorities"]:
-        weights["value"] = 0.8
         weights["longevity"] = 0.8
     return weights
 
 
-def _score(product, preferences, price_ceiling):
+def _score(product, preferences):
     metrics = _metrics(product)
     scores = _scores(metrics)
-    scores["value"] = max(0.15, 1 - (product["price"] / price_ceiling) * 0.65)
     weights = _weights(preferences)
     total_weight = sum(weights.values())
-    score = sum((scores[key] if scores[key] is not None else 0.45) * weight for key, weight in weights.items()) / total_weight
+    score = sum(
+        (scores[key] if scores[key] is not None else 0.1 if key in preferences["priorities"] else 0.35) * weight
+        for key, weight in weights.items()
+    ) / total_weight
     return score, metrics
 
 
 def _reasons(product, preferences, metrics):
     reasons = []
     price = product["price"]
-    pta_label = {"approved": "PTA-approved", "non_pta": "non-PTA", "unknown": "PTA-unspecified"}[product["pta_status"]]
-    budget = preferences["budget_max"]
-    if budget:
-        reasons.append("Rs {:,} current {} price, within your Rs {:,} budget".format(price, pta_label, budget))
+    pta_label = {"approved": "PTA-approved", "likely_approved": "likely PTA-approved (estimated)", "non_pta": "non-PTA", "unknown": "PTA-unspecified"}[product["pta_status"]]
+    minimum = preferences["budget_min"]
+    maximum = preferences["budget_max"]
+    if minimum and maximum:
+        reasons.append("Rs {:,} current {} price, within your Rs {:,}–{:,} budget".format(price, pta_label, minimum, maximum))
+    elif minimum:
+        reasons.append("Rs {:,} current {} price, matching your above Rs {:,} preference".format(price, pta_label, minimum))
+    elif maximum:
+        reasons.append("Rs {:,} current {} price, within your Rs {:,} budget".format(price, pta_label, maximum))
     else:
         reasons.append("Rs {:,} current {} price".format(price, pta_label))
     if preferences["storage"]:
@@ -297,8 +351,6 @@ def _reasons(product, preferences, metrics):
             reasons.append("Listed display: {}{}".format(metrics["display"].split(" · ")[0], refresh))
         elif priority == "longevity":
             reasons.append("RAM, storage and battery capacity provide hardware headroom")
-        elif priority == "value" and budget and price < budget:
-            reasons.append("Leaves Rs {:,} within your budget".format(budget - price))
     return list(dict.fromkeys(reasons))[:5]
 
 
@@ -322,13 +374,20 @@ def _brand_matches(brand, selected):
     return brand in BRAND_GROUPS.get(selected, {selected})
 
 
-def _rank_group(products, preferences, price_field, status, limit, price_ceiling=None):
+def _price_in_budget(price, preferences):
+    return bool(price) and not (
+        (preferences["budget_min"] and price < preferences["budget_min"])
+        or (preferences["budget_max"] and price > preferences["budget_max"])
+    )
+
+
+def _rank_group(products, preferences, price_field, status, limit):
     candidates = []
     for original in products:
         if not _brand_matches(original["brand"], preferences["brand"]):
             continue
         price = original.get(price_field)
-        if not price or (preferences["budget_max"] and price > preferences["budget_max"]):
+        if not _price_in_budget(price, preferences):
             continue
         product = dict(original)
         metrics = _metrics(product)
@@ -338,10 +397,9 @@ def _rank_group(products, preferences, price_field, status, limit, price_ceiling
         product["pta_status"] = status
         candidates.append(product)
 
-    price_ceiling = price_ceiling or max([product["price"] for product in candidates], default=1)
     scored = []
     for product in candidates:
-        score, metrics = _score(product, preferences, price_ceiling)
+        score, metrics = _score(product, preferences)
         product["score"] = score
         product["reasons"] = _reasons(product, preferences, metrics)
         product["cautions"] = _cautions(preferences, metrics)
@@ -362,6 +420,7 @@ def _rank_group(products, preferences, price_field, status, limit, price_ceiling
 
 
 def rank_phones(products, preferences, limit=3):
+    products = [product for product in products if product["brand"] not in FEATURE_PHONE_BRANDS]
     if preferences["pta"] == "both":
         return {
             "approved": _rank_group(products, preferences, "approved_price", "approved", limit),
@@ -375,10 +434,14 @@ def rank_phones(products, preferences, limit=3):
         for original in products:
             prices = [
                 (original.get("approved_price"), "approved"),
+                (original.get("likely_approved_price"), "likely_approved"),
                 (original.get("non_pta_price"), "non_pta"),
                 (original.get("unknown_price"), "unknown"),
             ]
-            prices = [(price, status) for price, status in prices if price]
+            prices = [
+                (price, status) for price, status in prices
+                if _price_in_budget(price, preferences)
+            ]
             if not prices:
                 continue
             price, status = min(prices, key=lambda item: item[0])
@@ -387,11 +450,10 @@ def rank_phones(products, preferences, limit=3):
             product["any_pta_status"] = status
             eligible.append(product)
         grouped = {}
-        price_ceiling = max([product["any_price"] for product in eligible], default=1)
-        for status in ("approved", "non_pta", "unknown"):
+        for status in ("approved", "likely_approved", "non_pta", "unknown"):
             subset = [product for product in eligible if product["any_pta_status"] == status]
             grouped[status] = _rank_group(
-                subset, preferences, "any_price", status, limit, price_ceiling
+                subset, preferences, "any_price", status, limit
             )
         results = sorted(
             [product for group in grouped.values() for product in group],
@@ -406,4 +468,5 @@ def rank_phones(products, preferences, limit=3):
                 unique.append(product)
             if len(unique) == limit:
                 break
+        results = unique
     return {"all": results, "approved": [], "non_pta": []}

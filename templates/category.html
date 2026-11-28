@@ -110,7 +110,7 @@
       </div>
 
       <!-- Results Count -->
-      <p class="text-xs text-gray-500 mb-3">{{ products|length }} {{ catalogue_page.plural if products|length != 1 else catalogue_page.singular }} found</p>
+      <p class="text-xs text-gray-500 mb-3">Showing {{ pagination.start }}–{{ pagination.end }} of {{ pagination.total_count }} {{ catalogue_page.plural if pagination.total_count != 1 else catalogue_page.singular }}</p>
 
       <!-- Grid -->
       {% if products %}
@@ -139,6 +139,24 @@
         </a>
         {% endfor %}
       </div>
+      {% if pagination.total_pages > 1 %}
+      <nav aria-label="Catalogue pages" class="flex flex-wrap items-center justify-center gap-2 mt-7">
+        {% if pagination.prev_url %}
+        <a href="{{ pagination.prev_url }}" rel="prev" class="px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm font-medium text-peengh-navy hover:border-peengh-amber">Previous</a>
+        {% endif %}
+        {% for item in pagination.pages %}
+        {% if item.current %}
+        <span aria-current="page" class="px-3 py-2 rounded-lg bg-peengh-navy text-white text-sm font-semibold">{{ item.number }}</span>
+        {% else %}
+        <a href="{{ item.url }}" class="px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm font-medium text-peengh-navy hover:border-peengh-amber">{{ item.number }}</a>
+        {% endif %}
+        {% endfor %}
+        {% if pagination.next_url %}
+        <a href="{{ pagination.next_url }}" rel="next" class="px-3 py-2 rounded-lg bg-white border border-gray-200 text-sm font-medium text-peengh-navy hover:border-peengh-amber">Next</a>
+        {% endif %}
+      </nav>
+      <p class="text-center text-xs text-gray-400 mt-2">Page {{ pagination.page }} of {{ pagination.total_pages }}</p>
+      {% endif %}
       {% else %}
       <div class="bg-white rounded-xl border border-gray-100 p-10 text-center">
         <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">

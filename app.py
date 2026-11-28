@@ -8,6 +8,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from flask import Flask, Response, render_template, request, jsonify, redirect, url_for, g
 from xml.etree.ElementTree import Element, SubElement, tostring
+from urllib.parse import urlencode
 
 from catalogue import classify_condition, classify_warranty
 from database import get_db, init_db, seed_retailers, slugify
@@ -350,6 +351,10 @@ def device_catalogue(device_category):
     ram_filter = request.args.get("ram", "")
     sort = request.args.get("sort", "popular")  # popular, price_low, price_high, newest
     try:
+        page = max(1, int(request.args.get("page", "1")))
+    except ValueError:
+        page = 1
+    try:
         min_price = int(request.args["min_price"]) if request.args.get("min_price") else None
         max_price = int(request.args["max_price"]) if request.args.get("max_price") else None
     except ValueError:
@@ -385,6 +390,14 @@ def device_catalogue(device_category):
 
     where_sql = " AND ".join(where_clauses)
 
+    total_count = conn.execute(
+        f"SELECT COUNT(*) FROM products p WHERE {where_sql}", params,
+    ).fetchone()[0]
+    per_page = 60
+    total_pages = max(1, (total_count + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    offset = (page - 1) * per_page
+
     # Sort logic
     order_sql = {
         "price_low": "p.lowest_price ASC",
@@ -400,8 +413,8 @@ def device_catalogue(device_category):
         FROM products p
         WHERE {where_sql}
         ORDER BY {order_sql}
-        LIMIT 60
-    """, params).fetchall()
+        LIMIT ? OFFSET ?
+    """, params + [per_page, offset]).fetchall()
     products = enrich_products_with_images([dict(r) for r in products])
 
     # Filter options
@@ -430,6 +443,31 @@ def device_catalogue(device_category):
     }
     category_counts[None] = sum(category_counts.values())
 
+    page_args = {
+        "brand": brand_filter, "min_price": min_price, "max_price": max_price,
+        "storage": storage_filter, "ram": ram_filter, "sort": sort,
+    }
+
+    def page_url(number):
+        query = {key: value for key, value in page_args.items() if value not in (None, "")}
+        query["page"] = number
+        return f"{request.path}?{urlencode(query)}"
+
+    page_numbers = range(max(1, page - 2), min(total_pages, page + 2) + 1)
+    pagination = {
+        "page": page,
+        "total_pages": total_pages,
+        "total_count": total_count,
+        "start": offset + 1 if products else 0,
+        "end": offset + len(products),
+        "prev_url": page_url(page - 1) if page > 1 else "",
+        "next_url": page_url(page + 1) if page < total_pages else "",
+        "pages": [
+            {"number": number, "url": page_url(number), "current": number == page}
+            for number in page_numbers
+        ],
+    }
+
     conn.close()
     g.pop("_database", None)
 
@@ -440,6 +478,7 @@ def device_catalogue(device_category):
         storage_options=[dict(r) for r in all_storage],
         ram_options=[dict(r) for r in all_ram],
         catalogue_page=catalogue_page,
+        pagination=pagination,
         category_url=CATALOGUE_PATHS[device_category],
         catalogue_tabs=[
             {
@@ -474,6 +513,7 @@ def smart_finder():
         products = [dict(row) for row in conn.execute("""
             SELECT p.*,
                    MIN(CASE WHEN o.pta_status = 'approved' THEN o.price END) AS approved_price,
+                   MIN(CASE WHEN o.pta_status = 'likely_approved' THEN o.price END) AS likely_approved_price,
                    MIN(CASE WHEN o.pta_status = 'non_pta' THEN o.price END) AS non_pta_price,
                    MIN(CASE WHEN o.pta_status = 'unknown' THEN o.price END) AS unknown_price,
                    COUNT(DISTINCT o.retailer_id) AS store_count

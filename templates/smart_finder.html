@@ -25,11 +25,11 @@
 
     <section class="p-5 sm:p-7 border-b border-gray-100">
       <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">1.</span>What's your budget?</h2>
-      <p class="text-sm text-gray-500 mb-4">We will show phones at or below the upper amount.</p>
+      <p class="text-sm text-gray-500 mb-4">We will only show phones within your selected price range.</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
         {% for value, label in budget_options %}
         <label class="cursor-pointer">
-          <input type="radio" name="budget" value="{{ value }}" class="peer sr-only" {% if preferences.budget_max == value %}checked{% endif %}>
+          <input type="radio" name="budget" value="{{ value }}" class="peer sr-only" {% if preferences.budget_choice == value %}checked{% endif %}>
           <span class="block px-4 py-3 rounded-xl border border-gray-200 text-sm font-medium peer-checked:border-peengh-teal peer-checked:bg-peengh-teal/10 peer-checked:text-peengh-navy transition">{{ label }}</span>
         </label>
         {% endfor %}
