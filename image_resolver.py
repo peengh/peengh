@@ -219,7 +219,7 @@ def flag_stale_images():
         WHERE is_active = 1
           AND source IN (
               'telex', 'mega', 'priceoye', 'shophive', 'homeshopping',
-              'whatmobile', 'samsung', 'jazz', 'zong', 'retailer'
+              'alfamall', 'samsung', 'jazz', 'zong', 'retailer'
           )
           AND last_seen_at < datetime('now', '-45 days')
     """)

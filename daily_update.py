@@ -26,7 +26,7 @@ from scrapers.mega import scrape_category as scrape_mega
 from scrapers.priceoye import crawl_mobiles as scrape_priceoye
 from scrapers.shophive import scrape_category as scrape_shophive
 from scrapers.homeshopping import scrape_category as scrape_homeshopping
-from scrapers.whatmobile import crawl_mobiles as scrape_whatmobile
+from scrapers.alfamall import scrape_category as scrape_alfamall
 from scrapers.samsung import crawl_mobiles as scrape_samsung
 from scrapers.jazz import scrape_category as scrape_jazz
 from scrapers.zong import scrape_devices as scrape_zong
@@ -65,7 +65,7 @@ RETAILER_SCRAPERS = {
     "priceoye": ("PriceOye", scrape_priceoye),
     "shophive": ("Shophive", lambda: scrape_shophive("mobile-phones", limit=150)),
     "homeshopping": ("HomeShopping", lambda: scrape_homeshopping("mobile-phones", limit=150)),
-    "whatmobile": ("WhatMobile", scrape_whatmobile),
+    "alfamall": ("AlfaMall", lambda: scrape_alfamall(limit=250)),
     "samsung": ("Samsung", scrape_samsung),
     "jazz": ("Jazz", scrape_jazz),
     "zong": ("Zong", scrape_zong),

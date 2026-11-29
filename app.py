@@ -507,15 +507,15 @@ def device_catalogue(device_category):
 @app.route("/smart-finder")
 def smart_finder():
     preferences = parse_preferences(request.args)
-    results = {"all": [], "approved": [], "non_pta": []}
+    results = {"all": [], "approved": [], "likely_approved": [], "non_pta": [], "unknown": []}
     if preferences["submitted"]:
         conn = get_db_conn()
         products = [dict(row) for row in conn.execute("""
             SELECT p.*,
-                   MIN(CASE WHEN o.pta_status = 'approved' THEN o.price END) AS approved_price,
-                   MIN(CASE WHEN o.pta_status = 'likely_approved' THEN o.price END) AS likely_approved_price,
-                   MIN(CASE WHEN o.pta_status = 'non_pta' THEN o.price END) AS non_pta_price,
-                   MIN(CASE WHEN o.pta_status = 'unknown' THEN o.price END) AS unknown_price,
+                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'approved' THEN o.price END) AS approved_price,
+                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'likely_approved' THEN o.price END) AS likely_approved_price,
+                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'non_pta' THEN o.price END) AS non_pta_price,
+                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'unknown' THEN o.price END) AS unknown_price,
                    COUNT(DISTINCT o.retailer_id) AS store_count
             FROM products p
             JOIN offers o ON o.product_id = p.id

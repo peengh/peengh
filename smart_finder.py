@@ -67,16 +67,34 @@ def _capacity_gb(value):
 
 
 def _parse_money(text):
-    match = re.search(r"(?:Rs\.?|PKR)\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lac|lakh)?", text or "", re.I)
+    source = str(text or "")
+    if not source.strip():
+        return None
+
+    amount_pattern = r"(?P<amount>\d[\d,]*(?:\.\d+)?)(?![\d,]|\s*(?:gb|tb|mb)\b)\s*(?P<unit>lakhs?|lacs?|k|thousand|millions?|m)?"
+    currency = r"(?:rs\.?|pkr)"
+    budget_cue = r"(?:under|below|less\s+than|upto|up\s+to|max(?:imum)?|budget(?:\s+(?:is|of))?|around|about|within)"
+
+    match = re.search(r"\b" + currency + r"\s*" + amount_pattern, source, re.I)
+    if not match:
+        match = re.search(r"\b" + amount_pattern + r"\s*(?:rupees?)?", source, re.I)
+        if match and not match.group("unit"):
+            before = source[max(0, match.start() - 32):match.start()].lower()
+            after = source[match.end():match.end() + 20].lower()
+            if not (re.search(budget_cue + r"\s*$", before) or re.search(r"\b(?:rs\.?|pkr|rupees?)\b", after)):
+                return None
     if not match:
         return None
-    amount = float(match.group(1).replace(",", ""))
-    suffix = (match.group(2) or "").lower()
-    if suffix == "k":
-        amount *= 1000
-    elif suffix in {"lac", "lakh"}:
-        amount *= 100000
-    return int(amount)
+
+    amount = float(match.group("amount").replace(",", ""))
+    unit = (match.group("unit") or "").lower()
+    if unit in {"k", "thousand"}:
+        amount *= 1_000
+    elif unit in {"lac", "lacs", "lakh", "lakhs"}:
+        amount *= 100_000
+    elif unit in {"m", "million", "millions"}:
+        amount *= 1_000_000
+    return int(amount) if amount > 0 else None
 
 
 def _natural_language_preferences(text):
@@ -130,7 +148,12 @@ def _natural_language_preferences(text):
         "storage": storage,
         "brand": brand,
         "use": use,
-        "pta": "any" if re.search(r"non[- ]pta", lowered) else None,
+        "pta": (
+            "both" if re.search(r"\b(?:both|compare\s+pta\s+and\s+non[- ]pta)\b", lowered)
+            else "non_pta" if re.search(r"\bnon[- ]pta\b", lowered)
+            else "approved" if re.search(r"\b(?:pta[- ]?approved|approved\s+only)\b", lowered)
+            else None
+        ),
     }
 
 
@@ -159,7 +182,7 @@ def parse_preferences(args):
     pta = args.get("pta") or inferred["pta"] or "approved"
     if inferred["pta"]:
         pta = inferred["pta"]
-    if pta not in {"approved", "any", "both"}:
+    if pta not in {"approved", "any", "both", "non_pta"}:
         pta = "approved"
 
     budget_min, budget_max = BUDGET_RANGES.get(
@@ -424,11 +447,15 @@ def rank_phones(products, preferences, limit=3):
     if preferences["pta"] == "both":
         return {
             "approved": _rank_group(products, preferences, "approved_price", "approved", limit),
+            "likely_approved": _rank_group(products, preferences, "likely_approved_price", "likely_approved", limit),
             "non_pta": _rank_group(products, preferences, "non_pta_price", "non_pta", limit),
+            "unknown": _rank_group(products, preferences, "unknown_price", "unknown", limit),
             "all": [],
         }
     if preferences["pta"] == "approved":
         results = _rank_group(products, preferences, "approved_price", "approved", limit)
+    elif preferences["pta"] == "non_pta":
+        results = _rank_group(products, preferences, "non_pta_price", "non_pta", limit)
     else:
         eligible = []
         for original in products:
@@ -469,4 +496,4 @@ def rank_phones(products, preferences, limit=3):
             if len(unique) == limit:
                 break
         results = unique
-    return {"all": results, "approved": [], "non_pta": []}
+    return {"all": results, "approved": [], "likely_approved": [], "non_pta": [], "unknown": []}

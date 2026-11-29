@@ -37,3 +37,4 @@ Thumbs.db
 
 # Test files
 test_*.py
+!tests/test_smart_finder.py

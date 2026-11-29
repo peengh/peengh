@@ -20,7 +20,7 @@
         <td class="py-3 px-3">
           <div class="flex items-center gap-2">
             <span class="font-semibold text-gray-800">{{ o.retailer_name }}</span>
-            {% if o.retailer_slug == 'whatmobile' %}<span class="text-[10px] text-gray-500">Price reference</span>{% endif %}
+
             {% if o.is_lowest %}
             <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">LOWEST</span>
             {% endif %}
@@ -60,7 +60,7 @@
         </td>
         <td class="py-3 px-3 text-right">
           <a href="{{ o.url }}" target="_blank" rel="noopener" class="inline-block bg-peengh-navy text-white text-xs font-semibold px-4 py-2 rounded-lg tap-target hover:bg-peengh-amber transition">
-            {{ 'View Source' if o.retailer_slug == 'whatmobile' else 'Go to Store' }}
+            Go to Store
           </a>
         </td>
       </tr>
@@ -76,7 +76,7 @@
     <div class="flex items-center justify-between mb-2">
       <div class="flex items-center gap-2">
         <span class="font-semibold text-sm text-gray-800">{{ o.retailer_name }}</span>
-        {% if o.retailer_slug == 'whatmobile' %}<span class="text-[10px] text-gray-500">Price reference</span>{% endif %}
+
         {% if o.is_lowest %}
         <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">LOWEST</span>
         {% endif %}
@@ -104,7 +104,7 @@
     <div class="flex items-center justify-between">
       <span class="text-[10px] text-gray-400">Updated {{ human_time_ago(o.last_checked) }}</span>
       <a href="{{ o.url }}" target="_blank" rel="noopener" class="bg-peengh-navy text-white text-xs font-semibold px-4 py-2 rounded-lg tap-target hover:bg-peengh-amber transition">
-        {{ 'View Source' if o.retailer_slug == 'whatmobile' else 'Go to Store' }}
+        Go to Store
       </a>
     </div>
   </div>

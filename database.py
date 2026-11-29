@@ -387,6 +387,15 @@ def init_db():
             "UPDATE products SET specs_json = ? WHERE id = ?",
             (json.dumps(specifications, ensure_ascii=False, sort_keys=True), row["id"]),
         )
+    cursor.execute("""
+        UPDATE products SET image_url = ''
+        WHERE LOWER(image_url) LIKE '%whatmobile.com.pk%'
+    """)
+    cursor.execute("""
+        DELETE FROM product_images
+        WHERE source = 'whatmobile' OR LOWER(source_url) LIKE '%whatmobile.com.pk%'
+    """)
+    cursor.execute("DELETE FROM retailers WHERE slug = 'whatmobile' OR domain = 'whatmobile.com.pk'")
     refresh_all_product_price_summaries(conn)
 
     conn.commit()
@@ -411,7 +420,7 @@ def seed_retailers():
         ("PriceOye", "priceoye", "priceoye.pk"),
         ("Shophive", "shophive", "shophive.com"),
         ("HomeShopping", "homeshopping", "homeshopping.pk"),
-        ("WhatMobile", "whatmobile", "whatmobile.com.pk"),
+        ("AlfaMall", "alfamall", "alfamall.com"),
         ("Samsung", "samsung", "samsung.com"),
         ("Jazz", "jazz", "jazz.com.pk"),
         ("Zong", "zong", "zong.com.pk"),

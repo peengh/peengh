@@ -242,8 +242,8 @@ def check_price(store_slug, product_url):
     elif store_slug in ("homeshopping", "homeshopping.pk"):
         from .homeshopping import check_price as _fn
         return _fn(product_url)
-    elif store_slug in ("whatmobile", "whatmobile.com.pk"):
-        from .whatmobile import check_price as _fn
+    elif store_slug in ("alfamall", "alfamall.com"):
+        from .alfamall import check_price as _fn
         return _fn(product_url)
     elif store_slug in ("samsung", "samsung.com"):
         from .samsung import check_price as _fn

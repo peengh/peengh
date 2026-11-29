@@ -75,7 +75,7 @@
       <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">4.</span>PTA preference</h2>
       <p class="text-sm text-gray-500 mb-4">Non-PTA prices do not include registration tax, so they are never presented as PTA-approved totals.</p>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {% for value, label, description in [('approved', 'PTA approved only', 'Compare approved listings'), ('any', 'Non-PTA acceptable', 'Show the cheapest eligible offer'), ('both', 'Show both separately', 'Rank approved and non-PTA lists')] %}
+        {% for value, label, description in [('approved', 'PTA approved only', 'Compare approved listings'), ('non_pta', 'Non-PTA only', 'Show non-PTA listings only'), ('any', 'Non-PTA acceptable', 'Show the cheapest eligible offer'), ('both', 'Show status groups separately', 'Separate approved, estimated, non-PTA and unknown listings')] %}
         <label class="cursor-pointer">
           <input type="radio" name="pta" value="{{ value }}" class="peer sr-only" {% if preferences.pta == value %}checked{% endif %}>
           <span class="block h-full px-4 py-3 rounded-xl border border-gray-200 peer-checked:border-peengh-teal peer-checked:bg-peengh-teal/10 transition">
@@ -103,7 +103,9 @@
         {% with finder_products = results.all, finder_title = 'Best matches for you' %}{% include "partials/finder_results.html" %}{% endwith %}
       {% else %}
         {% if results.approved %}{% with finder_products = results.approved, finder_title = 'PTA-approved matches' %}{% include "partials/finder_results.html" %}{% endwith %}{% endif %}
+        {% if results.likely_approved %}{% with finder_products = results.likely_approved, finder_title = 'Likely PTA-approved matches — status estimated' %}{% include "partials/finder_results.html" %}{% endwith %}{% endif %}
         {% if results.non_pta %}{% with finder_products = results.non_pta, finder_title = 'Non-PTA matches — registration cost not included' %}{% include "partials/finder_results.html" %}{% endwith %}{% endif %}
+        {% if results.unknown %}{% with finder_products = results.unknown, finder_title = 'PTA status unknown — verify before buying' %}{% include "partials/finder_results.html" %}{% endwith %}{% endif %}
       {% endif %}
     <p class="text-xs text-gray-500 leading-relaxed bg-white rounded-xl border border-gray-100 p-4">Rankings use listed hardware and current retailer data, not hands-on camera, battery, or gaming tests. Megapixels and battery capacity alone do not guarantee real-world quality. Confirm specifications, PTA status, IMEI, and any applicable DIRBS charges with the retailer before buying.</p>
     {% else %}
