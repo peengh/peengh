@@ -10,7 +10,7 @@ from flask import Flask, Response, render_template, request, jsonify, redirect, 
 from xml.etree.ElementTree import Element, SubElement, tostring
 from urllib.parse import urlencode
 
-from catalogue import classify_condition, classify_warranty
+from catalogue import classify_condition, classify_warranty, newest_first_sort_key
 from database import get_db, init_db, seed_retailers, slugify
 from scrapers.utils import classify_pta_status, human_time_ago, parse_timestamp
 from image_resolver import is_usable_product_image, resolve_image, save_scraped_image
@@ -239,12 +239,12 @@ def home():
 
     brands = []
     for brand_name in HOMEPAGE_BRANDS:
-        count = conn.execute(
-            "SELECT COUNT(*) FROM products WHERE brand = ?", (brand_name,)
-        ).fetchone()[0]
-        representatives = conn.execute("""
+        count = conn.execute(f"""
+            SELECT COUNT(*) FROM products p WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
+        """, (brand_name,)).fetchone()[0]
+        representatives = conn.execute(f"""
             SELECT id, title, brand, slug, image_url, storage
-            FROM products WHERE brand = ?
+            FROM products p WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
             ORDER BY CASE
                          WHEN image_url LIKE '/static/%' THEN 0
                          WHEN lowest_price > 0 THEN 1
@@ -795,10 +795,10 @@ def brand_page(brand):
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
                p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count, p.storage, p.ram
         FROM products p
-        WHERE p.brand = ?
-        ORDER BY CASE WHEN p.lowest_price > 0 THEN 0 ELSE 1 END, p.lowest_price ASC
+        WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
     """, (brand,)).fetchall()
     products = enrich_products_with_images([dict(r) for r in products])
+    products.sort(key=newest_first_sort_key)
 
     conn.close()
     g.pop("_database", None)

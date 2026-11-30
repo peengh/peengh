@@ -174,6 +174,22 @@ def standard_model_name(title, brand):
     return "{} {}".format(brand, model).strip()
 
 
+def model_generation(title, brand):
+    model_text = _clean_model_text(title, brand)
+    match = re.search(r"(?<![A-Za-z0-9])[A-Za-z]*?(\d{1,4})(?!\d)", model_text, re.I)
+    return int(match.group(1)) if match else None
+
+
+def newest_first_sort_key(product):
+    generation = model_generation(product.get("title"), product.get("brand"))
+    return (
+        generation is None,
+        -(generation or 0),
+        -(product.get("lowest_price") or 0),
+        (product.get("title") or "").lower(),
+    )
+
+
 def canonical_product_title(model_name, ram=None, storage=None):
     variant = " ".join(filter(None, (
         str(ram).upper().strip() if ram else "",
