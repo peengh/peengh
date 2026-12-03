@@ -2,177 +2,232 @@
 {% block title %}Peengh — Compare Mobile Prices in Pakistan{% endblock %}
 
 {% block content %}
-<!-- Hero Search -->
-<section class="bg-peengh-navy text-white py-12 sm:py-16">
-  <div class="max-w-[1200px] mx-auto px-4 text-center">
-    <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-1">
-      Compare Prices.
-    </h1>
-    <h2 class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-peengh-amber mb-5">
-      Save Smart.
-    </h2>
-    <p class="text-sm sm:text-base text-gray-300 mb-8 max-w-xl mx-auto leading-relaxed">
-      Find the best deals across Pakistan's top mobile retailers. No bias, just honest price comparisons.
-    </p>
+{% set pick = trending[0] if trending else none %}
+<header class="home-hero">
+  <div class="home-wrap home-hero-grid">
+    <div>
+      <p class="home-eyebrow">Compare phone prices across Pakistan</p>
+      <h1 class="home-title"><span>Khareedo,</span> <em>soch samajh kar.</em></h1>
+      <p class="home-dek">Find the best deals across Pakistan's mobile retailers. No bias, just honest, like-for-like price comparisons.</p>
 
-    <!-- Search Bar -->
-    <div class="relative max-w-2xl mx-auto" x-data="{ showSuggestions: false }" @click.away="showSuggestions = false">
-      <form action="/search" method="get" class="relative">
-        <input
-          type="text"
-          name="q"
-          placeholder="Search iPhone, Samsung, Xiaomi..."
-          class="w-full h-14 sm:h-16 pl-14 pr-6 rounded-2xl text-gray-800 text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-peengh-amber shadow-xl"
-          hx-get="/api/search-suggestions"
-          hx-trigger="keyup changed delay:200ms, search"
-          hx-target="#search-suggestions"
-          hx-swap="innerHTML"
-          @focus="showSuggestions = true"
-          @input="if($event.target.value.length < 2) showSuggestions = false; else showSuggestions = true"
-          autocomplete="off"
-        >
-        <svg class="absolute left-5 top-1/2 -translate-y-1/2 w-6 h-6 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-        </svg>
-      </form>
-
-      <!-- Live Suggestions Dropdown -->
-      <div
-        id="search-suggestions"
-        x-show="showSuggestions"
-        x-cloak
-        class="absolute left-0 right-0 top-full mt-2 bg-white rounded-xl shadow-xl overflow-hidden z-40 text-left"
-      ></div>
+      <div class="relative" x-data="{ showSuggestions: false }" @click.away="showSuggestions = false">
+        <form action="/search" method="get" class="home-ask" role="search">
+          <svg class="home-search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input
+            type="search"
+            name="q"
+            placeholder="Search iPhone, Samsung, Xiaomi..."
+            aria-label="Search mobile phones"
+            hx-get="/api/search-suggestions"
+            hx-trigger="keyup changed delay:200ms, search"
+            hx-target="#search-suggestions"
+            hx-swap="innerHTML"
+            @focus="showSuggestions = true"
+            @input="if($event.target.value.length < 2) showSuggestions = false; else showSuggestions = true"
+            autocomplete="off"
+          >
+          <button type="submit">Search</button>
+        </form>
+        <div
+          id="search-suggestions"
+          x-show="showSuggestions"
+          x-cloak
+          class="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-xl overflow-hidden z-40 text-left"
+        ></div>
+      </div>
+      <p class="home-search-note">Live catalogue search across current retailer offers.</p>
+      <nav class="home-quick-picks" aria-label="Smart Finder quick picks">
+        <span>Quick picks</span>
+        <a href="{{ url_for('smart_finder', needs='Best camera phone under Rs 100,000', submitted=1) }}">Great cameras</a>
+        <a href="{{ url_for('smart_finder', needs='Gaming phone under Rs 100,000', submitted=1) }}">Gaming ready</a>
+        <a href="{{ url_for('smart_finder', needs='Best value phone under Rs 100,000', submitted=1) }}">Best value</a>
+        <a href="{{ url_for('smart_finder', needs='Long battery phone under Rs 100,000', submitted=1) }}">Long battery</a>
+      </nav>
     </div>
-  </div>
-</section>
 
-<!-- Stats Bar -->
-<section class="bg-white border-b border-gray-100">
-  <div class="max-w-[1200px] mx-auto px-4 py-6 sm:py-8">
-    <div class="grid grid-cols-3 gap-4 text-center">
-      <div>
-        <p class="text-2xl sm:text-3xl font-extrabold text-peengh-navy">{{ stats.products }}</p>
-        <p class="text-xs sm:text-sm text-gray-500 uppercase tracking-wider mt-1">Products</p>
+    {% if pick %}
+    <aside class="home-pick-card" aria-label="Current Peengh trending pick">
+      <span class="home-pick-label">Peengh trending pick</span>
+      <div class="home-pick-name">{{ pick.model_name or pick.title }}</div>
+      <div class="home-pick-variant">
+        {% if pick.ram %}{{ pick.ram.upper().replace('GB', ' GB') }} RAM · {% endif %}
+        {% if pick.storage %}{{ pick.storage.upper().replace('GB', ' GB') }} · {% endif %}
+        {{ pick.brand }} · {{ pta_label(pick.price_pta_status) }}
       </div>
-      <div>
-        <p class="text-2xl sm:text-3xl font-extrabold text-peengh-navy">{{ stats.retailers }}</p>
-        <p class="text-xs sm:text-sm text-gray-500 uppercase tracking-wider mt-1">Retailers</p>
+      <div class="home-pick-main">
+        <div>
+          <output>Rs {{ "{:,}".format(pick.lowest_price) }}</output>
+          <small>{{ pick.price_offer_count }} current store price{{ 's' if pick.price_offer_count != 1 else '' }}</small>
+        </div>
+        <div class="home-verdict">
+          <b>Compared for you</b>
+          <span>Offers are ranked within the same PTA category.</span>
+        </div>
       </div>
-      <div>
-        <p class="text-2xl sm:text-3xl font-extrabold text-peengh-navy">{{ stats.multi_store_phones }}</p>
-        <p class="text-xs sm:text-sm text-gray-500 uppercase tracking-wider mt-1">Multi-store phones</p>
+      <div class="home-card-actions">
+        <a class="home-buy" href="/mobiles/{{ pick.slug }}">See offers</a>
+        <a class="home-ghost" href="/mobiles?sort=popular">Compare phones</a>
       </div>
+    </aside>
+    {% endif %}
+  </div>
+
+  <div class="home-wrap home-overview">
+    <div class="home-overview-stats" aria-label="Catalogue statistics">
+      <span><b>{{ stats.products }}</b> priced products</span>
+      <span><b>{{ stats.retailers }}</b> active retailers</span>
+      <span><b>{{ stats.multi_store_phones }}</b> multi-store phones</span>
     </div>
+    <nav class="home-overview-brands" aria-label="Browse popular brands">
+      <a href="/mobiles" class="home-overview-all">All mobiles</a>
+      {% for b in brands if b.count %}
+      <a href="/brands/{{ b.brand }}">{{ b.brand }} <span>{{ b.count }}</span></a>
+      {% endfor %}
+    </nav>
   </div>
-</section>
+</header>
 
-<!-- Category Tiles -->
-<section class="max-w-[1200px] mx-auto px-4 py-8">
-  <h2 class="text-lg sm:text-xl font-bold text-peengh-navy mb-4">Browse by Brand</h2>
-  <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2">
-    <a href="/mobiles" class="flex-shrink-0 bg-white rounded-xl px-5 py-3 shadow-sm border border-gray-100 tap-target hover:shadow-md hover:border-peengh-amber transition text-sm font-semibold text-peengh-navy">
-      All Mobiles
-    </a>
-    {% for b in brands %}
-    <a href="/brands/{{ b.brand }}" class="flex-shrink-0 w-28 bg-white rounded-xl p-3 shadow-sm border border-gray-100 tap-target hover:shadow-md hover:border-peengh-amber transition text-sm font-semibold text-peengh-navy text-center">
-      <span class="block w-16 h-16 mx-auto mb-2 bg-gray-50 rounded-lg overflow-hidden">
-        <img src="{{ b.image_url or product_placeholder }}" alt="{{ b.brand }} phone" loading="lazy" class="w-full h-full object-contain" data-fallbacks="{{ b.image_fallbacks|tojson|forceescape }}" data-placeholder="{{ product_placeholder }}" onerror="handleProductImageError(this)">
-      </span>
-      <span class="block">{{ b.brand }}</span>
-      <span class="block text-[10px] font-normal text-gray-400 mt-0.5">{{ b.count }} model{{ 's' if b.count != 1 else '' }}</span>
-    </a>
-    {% endfor %}
-  </div>
-</section>
-
-<!-- Trending Phones -->
-<section class="max-w-[1200px] mx-auto px-4 py-6">
-  <div class="flex items-center justify-between mb-4">
-    <h2 class="text-lg sm:text-xl font-bold text-peengh-navy">Trending Phones</h2>
-    <a href="/mobiles?sort=popular" class="text-sm font-medium text-peengh-teal hover:underline tap-target">View all</a>
-  </div>
-
-  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-    {% for p in trending %}
-    <a href="/mobiles/{{ p.slug }}" class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md hover:border-peengh-amber transition group tap-target">
-      <div class="aspect-square bg-gray-50 rounded-lg mb-3 flex items-center justify-center overflow-hidden">
-        <img src="{{ p.image_url or product_placeholder }}" alt="{{ p.title }}" loading="lazy" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" data-fallbacks="{{ p.image_fallbacks|tojson|forceescape }}" data-placeholder="{{ product_placeholder }}" onerror="handleProductImageError(this)">
+<div class="home-main">
+  <section class="home-picks" aria-labelledby="trending-title">
+    <div class="home-wrap">
+      <div class="home-picks-head">
+        <div>
+          <span class="home-eyebrow">Live catalogue</span>
+          <h2 id="trending-title">Peengh Picks</h2>
+          <p>Focused recommendations with current prices, clearly labelled by PTA category.</p>
+        </div>
+        <a class="home-ghost" href="/mobiles?sort=popular">View all phones</a>
       </div>
-      <h3 class="text-xs sm:text-sm font-semibold text-gray-800 line-clamp-2 leading-tight mb-1">{{ p.title }}</h3>
-      <div class="flex items-baseline gap-1.5">
-        <span class="text-sm sm:text-base font-bold text-peengh-teal">Rs {{ "{:,}".format(p.lowest_price) if p.lowest_price else "N/A" }}</span>
-        {% if p.highest_price and p.highest_price > p.lowest_price %}
-        <span class="text-[10px] sm:text-xs text-gray-400 line-through">Rs {{ "{:,}".format(p.highest_price) }}</span>
+
+      {% if trending %}
+      <div class="home-ledger-scroll">
+        <table class="home-ledger">
+          <thead>
+            <tr><th scope="col">Phone</th><th scope="col" class="r">Lowest price</th><th scope="col">PTA category</th><th scope="col" class="r">Stores</th><th scope="col" class="r">Store gap</th><th scope="col"><span class="sr-only">View</span></th></tr>
+          </thead>
+          <tbody>
+            {% for p in trending %}
+            <tr>
+              <td data-label="Phone">
+                <a href="/mobiles/{{ p.slug }}" class="home-ledger-phone">
+                  <span class="home-ledger-image"><img src="{{ p.image_url or product_placeholder }}" alt="" loading="lazy" class="w-full h-full object-contain" data-fallbacks="{{ p.image_fallbacks|tojson|forceescape }}" data-placeholder="{{ product_placeholder }}" onerror="handleProductImageError(this)"></span>
+                  <span>{{ p.title }}<small>{{ p.brand }}</small></span>
+                </a>
+              </td>
+              <td class="r home-price" data-label="Lowest price">Rs {{ "{:,}".format(p.lowest_price) }}</td>
+              <td data-label="PTA category"><span class="home-pta {{ p.price_pta_status }}">{{ pta_label(p.price_pta_status) }}</span></td>
+              <td class="r" data-label="Stores">{{ p.price_offer_count }}</td>
+              <td class="r" data-label="Store gap">{% if p.highest_price and p.highest_price > p.lowest_price %}<span class="home-saving">Rs {{ "{:,}".format(p.highest_price - p.lowest_price) }}</span>{% else %}—{% endif %}</td>
+              <td class="r home-row-action"><a href="/mobiles/{{ p.slug }}" aria-label="View offers for {{ p.title }}">→</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="home-note">Store gaps compare offers only within the same PTA category. Confirm the final price and stock at the retailer.</p>
+      {% endif %}
+
+      {% if price_gaps %}
+      <div class="home-gaps">
+        <div class="home-gaps-head">
+          <h3>Biggest store price gaps</h3>
+          <p>The largest current savings between comparable retailer offers.</p>
+        </div>
+        <div class="home-gap-grid">
+          {% for p in price_gaps %}
+          <a href="/mobiles/{{ p.slug }}" class="home-gap-card">
+            <span class="home-gap-image"><img src="{{ p.image_url or product_placeholder }}" alt="{{ p.title }}" loading="lazy" class="w-full h-full object-contain" data-fallbacks="{{ p.image_fallbacks|tojson|forceescape }}" data-placeholder="{{ product_placeholder }}" onerror="handleProductImageError(this)"></span>
+            <span class="home-gap-copy">
+              <span class="home-gap-title">{{ p.title }}</span>
+              <span class="home-gap-prices"><b>Rs {{ "{:,}".format(p.lowest_price) }}</b><s>Rs {{ "{:,}".format(p.highest_price) }}</s></span>
+              <span class="home-saving">Save Rs {{ "{:,}".format(p.savings) }}</span>
+              <small>{{ pta_label(p.price_pta_status) }}</small>
+            </span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if pick %}
+  <section class="home-history" aria-labelledby="history-title">
+    <div class="home-wrap home-history-grid">
+      <div class="home-history-copy">
+        <span class="home-eyebrow">Price context</span>
+        <h2 id="history-title">Buy at the right time.</h2>
+        <p>See the recorded daily lowest prices for <strong>{{ pick.title }}</strong>, within its current {{ pta_label(pick.price_pta_status) }} category.</p>
+        <a href="/mobiles/{{ pick.slug }}">View current offers <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="home-history-panel">
+        <div class="home-history-head">
+          <div>
+            <span>{{ price_context.coverage_label }}</span>
+            <b>{{ price_context.date_label }}</b>
+          </div>
+          <small>{{ price_context.records }} daily record{{ 's' if price_context.records != 1 else '' }}</small>
+        </div>
+
+        {% if price_context.has_chart %}
+        <div class="home-chart">
+          <span class="home-chart-max">Rs {{ "{:,}".format(price_context.highest) }}</span>
+          <span class="home-chart-min">Rs {{ "{:,}".format(price_context.lowest) }}</span>
+          <svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label="Recorded daily lowest prices from {{ price_context.date_label }}">
+            <polygon class="home-chart-area" points="{{ price_context.area_points }}"></polygon>
+            <polyline class="home-chart-line" points="{{ price_context.points }}"></polyline>
+          </svg>
+        </div>
+        <div class="home-chart-dates"><span>{{ price_context.first_date }}</span><span>Recorded daily lows</span><span>{{ price_context.last_date }}</span></div>
+        {% else %}
+        <div class="home-history-empty">
+          <b>{% if price_context.records %}Price history has started.{% else %}Price history is being established.{% endif %}</b>
+          <p>{% if price_context.records %}There is one daily record so far. A trend will appear after the next recorded update.{% else %}There are no records in this PTA category yet. A trend will appear as daily updates accumulate.{% endif %}</p>
+        </div>
+        {% endif %}
+
+        <div class="home-history-stats">
+          {% if price_context.records %}
+          <div><span>Recorded low</span><b>Rs {{ "{:,}".format(price_context.lowest) }}</b></div>
+          <div><span>Daily-low average</span><b>Rs {{ "{:,}".format(price_context.average) }}</b></div>
+          {% endif %}
+          <div><span>Current lowest</span><b>Rs {{ "{:,}".format(pick.lowest_price) }}</b></div>
+        </div>
+        {% if price_context.records %}
+        <p class="home-history-verdict {{ price_context.trend }}">
+          {% if price_context.trend == 'at' %}Current price is at the recorded daily-low average.{% else %}Current price is {{ "{:.1f}".format(price_context.difference) }}% {{ price_context.trend }} the recorded daily-low average.{% endif %}
+        </p>
         {% endif %}
       </div>
-      <p class="text-[10px] text-gray-500 mt-1">{{ pta_label(p.price_pta_status) }}</p>
-      {% if p.highest_price and p.highest_price > p.lowest_price %}
-      <span class="inline-block mt-1 text-[10px] font-semibold text-peengh-terra bg-peengh-terra/10 px-1.5 py-0.5 rounded">
-        Save Rs {{ "{:,}".format(p.highest_price - p.lowest_price) }}
-      </span>
-      {% endif %}
-    </a>
-    {% endfor %}
-  </div>
-</section>
+    </div>
+  </section>
+  {% endif %}
 
-<!-- Store Price Gaps -->
-{% if price_gaps %}
-<section class="max-w-[1200px] mx-auto px-4 py-6">
-  <div class="flex items-center justify-between mb-4">
-    <h2 class="text-lg sm:text-xl font-bold text-peengh-navy">Biggest Store Price Gaps</h2>
-    <p class="text-xs text-gray-500">Compared only within the same PTA category</p>
-  </div>
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-    {% for p in price_gaps %}
-    <a href="/mobiles/{{ p.slug }}" class="bg-white rounded-xl p-3 sm:p-4 shadow-sm border border-gray-100 hover:shadow-md hover:border-peengh-terra transition flex gap-3 tap-target">
-      <div class="w-20 h-20 sm:w-24 sm:h-24 flex-shrink-0 bg-gray-50 rounded-lg flex items-center justify-center overflow-hidden">
-        <img src="{{ p.image_url or product_placeholder }}" alt="{{ p.title }}" loading="lazy" class="w-full h-full object-contain" data-fallbacks="{{ p.image_fallbacks|tojson|forceescape }}" data-placeholder="{{ product_placeholder }}" onerror="handleProductImageError(this)">
+  <section class="home-how" aria-labelledby="how-title">
+    <div class="home-wrap">
+      <div class="home-how-head">
+        <div><span class="home-eyebrow">Simple by design</span><h2 id="how-title">How Peengh works</h2></div>
+        <a href="/about">More about our approach <span aria-hidden="true">→</span></a>
       </div>
-      <div class="flex-1 min-w-0">
-        <h3 class="text-sm font-semibold text-gray-800 line-clamp-2 leading-tight mb-1">{{ p.title }}</h3>
-        <div class="flex items-baseline gap-2">
-          <span class="text-base font-bold text-peengh-teal">Rs {{ "{:,}".format(p.lowest_price) }}</span>
-          <span class="text-xs text-gray-400 line-through">Rs {{ "{:,}".format(p.highest_price) }}</span>
-        </div>
-        <span class="inline-block mt-1.5 text-xs font-semibold text-peengh-terra bg-peengh-terra/10 px-2 py-0.5 rounded-full">
-          Save Rs {{ "{:,}".format(p.savings) }}
-        </span>
-        <p class="text-[10px] text-gray-500 mt-1">{{ pta_label(p.price_pta_status) }}</p>
-      </div>
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-<!-- Trust Banner -->
-<section class="bg-peengh-navy text-white mt-10">
-  <div class="max-w-[1200px] mx-auto px-4 py-8">
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
-      <div>
-        <div class="w-12 h-12 bg-peengh-amber/20 rounded-full flex items-center justify-center mx-auto mb-3">
-          <svg class="w-6 h-6 text-peengh-amber" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        </div>
-        <h3 class="font-semibold text-sm">Daily Price Updates</h3>
-        <p class="text-xs text-gray-300 mt-1">Fresh data every morning</p>
-      </div>
-      <div>
-        <div class="w-12 h-12 bg-peengh-teal/20 rounded-full flex items-center justify-center mx-auto mb-3">
-          <svg class="w-6 h-6 text-peengh-teal" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2"/></svg>
-        </div>
-        <h3 class="font-semibold text-sm">Neutral Comparison</h3>
-        <p class="text-xs text-gray-300 mt-1">We don't sell, we just show</p>
-      </div>
-      <div>
-        <div class="w-12 h-12 bg-peengh-terra/20 rounded-full flex items-center justify-center mx-auto mb-3">
-          <svg class="w-6 h-6 text-peengh-terra" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        </div>
-        <h3 class="font-semibold text-sm">Like-for-Like Prices</h3>
-        <p class="text-xs text-gray-300 mt-1">Compared within the same PTA category</p>
+      <div class="home-how-grid">
+        <div><span>01</span><h3>We collect</h3><p>Listed phone prices are gathered from tracked Pakistani retailers and refreshed daily.</p></div>
+        <div><span>02</span><h3>We compare</h3><p>Offers are organized by model, variant and PTA category before prices are ranked.</p></div>
+        <div><span>03</span><h3>You choose</h3><p>Compare the evidence, then buy directly from the store you prefer.</p></div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
+
+  <section class="home-method" aria-label="Why Peengh is trustworthy">
+    <div class="home-wrap">
+      <div class="home-method-head"><span>Why Peengh</span><h2>Compare with confidence.</h2></div>
+      <div class="home-method-grid">
+        <div><h3>Comparable offers only</h3><p>Prices are ranked within the same model, variant and PTA category.</p></div>
+        <div><h3>PTA, not fine print</h3><p>Approved, likely approved, non-PTA and unspecified offers stay clearly labelled.</p></div>
+        <div><h3>Freshness with context</h3><p>Retailer listings are refreshed daily. Confirm price and stock before checkout.</p></div>
+      </div>
+    </div>
+  </section>
+</div>
 {% endblock %}

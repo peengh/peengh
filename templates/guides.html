@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Mobile Buying Guides Pakistan — Peengh{% endblock %}
+{% block meta_desc %}Plain-language guides to PTA status, phone storage, RAM, warranties and like-for-like mobile price comparison in Pakistan.{% endblock %}
+
+{% block content %}
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <header class="max-w-3xl mb-10">
+    <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber mb-4">Peengh buying guides</p>
+    <h1 class="font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">Buy with clarity, not confusion.</h1>
+    <p class="mt-5 text-base sm:text-lg text-peengh-muted leading-relaxed">Plain-language answers for the decisions that matter before choosing a phone or comparing its price.</p>
+  </header>
+
+  <nav aria-label="Buying guide topics" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-12">
+    <a href="#pta" class="min-h-20 p-4 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-xl">PTA status</span><span class="block mt-1 text-sm text-peengh-muted">Approval and total cost</span></a>
+    <a href="#storage" class="min-h-20 p-4 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-xl">RAM &amp; storage</span><span class="block mt-1 text-sm text-peengh-muted">Choose the right variant</span></a>
+    <a href="#compare" class="min-h-20 p-4 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-xl">Compare offers</span><span class="block mt-1 text-sm text-peengh-muted">Make prices like-for-like</span></a>
+    <a href="#checkout" class="min-h-20 p-4 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-xl">Before checkout</span><span class="block mt-1 text-sm text-peengh-muted">A final buying checklist</span></a>
+  </nav>
+
+  <div class="space-y-6">
+    <article id="pta" class="scroll-mt-32 bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-9">
+      <span class="font-mono text-xs text-peengh-amber">01 · Network status</span>
+      <h2 class="mt-3 font-serif text-3xl font-medium">PTA approved, non-PTA and unspecified</h2>
+      <p class="mt-4 text-peengh-muted leading-relaxed">PTA approval can affect whether a phone can use local cellular networks. A lower non-PTA price is not directly comparable with an approved offer until registration requirements and any additional cost are understood.</p>
+      <ul class="mt-5 space-y-3 text-sm sm:text-base leading-relaxed">
+        <li><strong>PTA approved:</strong> the retailer explicitly presents the listing as approved.</li>
+        <li><strong>Likely approved:</strong> an estimate based on comparable pricing, not a guarantee. Verify it with the seller.</li>
+        <li><strong>Non-PTA:</strong> registration may be required. Consider the total cost and restrictions before buying.</li>
+        <li><strong>Not specified:</strong> the listing does not provide enough information. Ask the retailer rather than assuming.</li>
+      </ul>
+      <p class="mt-5 text-sm text-peengh-muted">Always confirm the PTA status of the exact device and keep the seller’s confirmation with your order record.</p>
+    </article>
+
+    <article id="storage" class="scroll-mt-32 bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-9">
+      <span class="font-mono text-xs text-peengh-amber">02 · Variants</span>
+      <h2 class="mt-3 font-serif text-3xl font-medium">How much RAM and storage do you need?</h2>
+      <div class="grid md:grid-cols-2 gap-7 mt-5">
+        <div>
+          <h3 class="font-semibold text-lg">Storage is what you keep</h3>
+          <p class="mt-2 text-peengh-muted leading-relaxed">Apps, photos, videos and downloads use storage. For many buyers, 128GB is a practical starting point; 256GB provides more breathing room for videos, games and long-term use.</p>
+        </div>
+        <div>
+          <h3 class="font-semibold text-lg">RAM is what you use at once</h3>
+          <p class="mt-2 text-peengh-muted leading-relaxed">RAM supports multitasking and demanding apps. More RAM can help, but the processor, software and storage speed also affect responsiveness. Do not judge performance by RAM alone.</p>
+        </div>
+      </div>
+      <p class="mt-5 text-sm text-peengh-muted">Compare the same RAM/storage variant across stores. A cheaper listing may simply be a lower-capacity version.</p>
+    </article>
+
+    <article id="compare" class="scroll-mt-32 bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-9">
+      <span class="font-mono text-xs text-peengh-amber">03 · Price comparison</span>
+      <h2 class="mt-3 font-serif text-3xl font-medium">Compare the complete offer, not just the number</h2>
+      <p class="mt-4 text-peengh-muted leading-relaxed">Two listings can describe the same phone but still offer different value. Check these details before treating one as cheaper:</p>
+      <div class="grid sm:grid-cols-2 gap-x-8 gap-y-3 mt-5 text-sm sm:text-base">
+        <p><strong>Model and variant:</strong> RAM, storage and regional version.</p>
+        <p><strong>PTA category:</strong> approved, non-PTA or unspecified.</p>
+        <p><strong>Condition:</strong> new, used or refurbished.</p>
+        <p><strong>Warranty:</strong> official, seller-provided or unclear.</p>
+        <p><strong>Availability:</strong> current stock rather than an expired listing.</p>
+        <p><strong>Final total:</strong> delivery, registration and other charges.</p>
+      </div>
+    </article>
+
+    <article id="checkout" class="scroll-mt-32 bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-9">
+      <span class="font-mono text-xs text-peengh-amber">04 · Final checks</span>
+      <h2 class="mt-3 font-serif text-3xl font-medium">Before you press buy</h2>
+      <ol class="mt-5 space-y-3 list-decimal list-inside text-sm sm:text-base leading-relaxed">
+        <li>Open the retailer’s current listing rather than relying on an old screenshot.</li>
+        <li>Confirm model, colour, RAM, storage, condition and PTA status.</li>
+        <li>Check stock, delivery cost, warranty terms and the return policy.</li>
+        <li>Keep the order confirmation, warranty details and seller contact information.</li>
+      </ol>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href="/smart-finder" class="inline-flex items-center min-h-11 px-5 rounded-full bg-peengh-amber text-white font-semibold hover:bg-[#9F4F24] transition">Find my phone</a>
+        <a href="/mobiles" class="inline-flex items-center min-h-11 px-5 rounded-full border border-peengh-navy/20 bg-white font-semibold hover:border-peengh-navy transition">Compare current prices</a>
+      </div>
+    </article>
+  </div>
+</div>
+{% endblock %}

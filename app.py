@@ -10,7 +10,7 @@ from flask import Flask, Response, render_template, request, jsonify, redirect, 
 from xml.etree.ElementTree import Element, SubElement, tostring
 from urllib.parse import urlencode
 
-from catalogue import classify_condition, classify_warranty, newest_first_sort_key
+from catalogue import classify_condition, classify_warranty, newest_first_sort_key, standard_model_name
 from database import get_db, init_db, seed_retailers, slugify
 from scrapers.utils import classify_pta_status, human_time_ago, parse_timestamp
 from image_resolver import is_usable_product_image, resolve_image, save_scraped_image
@@ -211,6 +211,56 @@ LOCAL_BRAND_IMAGES = {
 }
 
 
+def build_price_history_context(rows, current_price):
+    records = sorted(
+        ({"date": str(row["date"]), "price": int(row["price"])} for row in rows),
+        key=lambda row: row["date"],
+    )
+    if not records:
+        return {
+            "records": 0,
+            "has_chart": False,
+            "coverage_label": "Price context",
+            "date_label": "No daily records yet",
+        }
+
+    prices = [row["price"] for row in records]
+    first = datetime.strptime(records[0]["date"], "%Y-%m-%d")
+    last = datetime.strptime(records[-1]["date"], "%Y-%m-%d")
+    span = (last - first).days + 1
+    average = round(sum(prices) / len(prices))
+    lowest = min(prices)
+    highest = max(prices)
+    price_range = highest - lowest
+    points = []
+    for index, price in enumerate(prices):
+        x = index / (len(prices) - 1) * 1000 if len(prices) > 1 else 500
+        y = 250 - (price - lowest) / price_range * 200 if price_range else 150
+        points.append(f"{x:.1f},{y:.1f}")
+
+    difference = round((current_price - average) / average * 100, 1) if average else 0
+    date_label = (
+        first.strftime("%d %b %Y") if first == last
+        else f"{first.strftime('%d %b %Y')} — {last.strftime('%d %b %Y')}"
+    )
+    return {
+        "records": len(records),
+        "has_chart": len(records) > 1,
+        "points": " ".join(points),
+        "area_points": f"0,300 {' '.join(points)} 1000,300",
+        "lowest": lowest,
+        "highest": highest,
+        "average": average,
+        "latest": prices[-1],
+        "difference": abs(difference),
+        "trend": "below" if difference < 0 else "above" if difference > 0 else "at",
+        "date_label": date_label,
+        "coverage_label": f"{span}-day price context",
+        "first_date": first.strftime("%d %b"),
+        "last_date": last.strftime("%d %b"),
+    }
+
+
 @app.route("/")
 def home():
     conn = get_db_conn()
@@ -218,13 +268,15 @@ def home():
     trending = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
                p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count,
-               p.view_count
+               p.view_count, p.storage, p.ram
         FROM products p
         WHERE {PRICED_PRODUCT_SQL}
         ORDER BY p.view_count DESC, p.created_at DESC
         LIMIT 8
     """).fetchall()
     trending = enrich_products_with_images([dict(r) for r in trending])
+    if trending:
+        trending[0]["model_name"] = standard_model_name(trending[0]["title"], trending[0]["brand"])
 
     price_gaps = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
@@ -236,6 +288,17 @@ def home():
         LIMIT 6
     """).fetchall()
     price_gaps = enrich_products_with_images([dict(r) for r in price_gaps])
+
+    history_rows = []
+    if trending:
+        history_rows = conn.execute("""
+            SELECT date, MIN(price) AS price
+            FROM price_history
+            WHERE product_id = ? AND pta_status = ? AND price > 0
+              AND date >= date('now', '-89 days')
+            GROUP BY date ORDER BY date
+        """, (trending[0]["id"], trending[0]["price_pta_status"])).fetchall()
+    price_context = build_price_history_context(history_rows, trending[0]["lowest_price"] if trending else 0)
 
     brands = []
     for brand_name in HOMEPAGE_BRANDS:
@@ -287,6 +350,7 @@ def home():
         price_gaps=price_gaps,
         brands=brands,
         stats=stats,
+        price_context=price_context,
     )
 
 
@@ -1053,7 +1117,7 @@ def sitemap():
 
     for path in (
         url_for("home"), url_for("smart_finder"), *CATALOGUE_PATHS.values(),
-        url_for("about"), url_for("contact"), url_for("privacy"),
+        url_for("guides"), url_for("about"), url_for("contact"), url_for("privacy"),
     ):
         add_entry(path)
 
@@ -1114,6 +1178,11 @@ def health():
         return jsonify(status="ok")
     except Exception:
         return jsonify(status="unavailable"), 503
+
+
+@app.route("/guides")
+def guides():
+    return render_template("guides.html")
 
 
 @app.route("/about")

@@ -27,16 +27,23 @@
         extend: {
           colors: {
             peengh: {
-              navy: '#0B2A4A',
-              amber: '#E99A24',
-              teal: '#168F87',
-              terra: '#C65D3B',
-              cream: '#F5F0E8',
+              navy: '#17324F',
+              ink: '#0F2740',
+              amber: '#B85F2E',
+              teal: '#2F7E77',
+              terra: '#B85F2E',
+              cream: '#F6F0E6',
+              paper: '#F1E9DC',
+              card: '#FFFCF7',
+              line: '#E2D8C8',
+              muted: '#667085',
               white: '#FFFFFF',
             }
           },
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            sans: ['Switzer', 'system-ui', 'sans-serif'],
+            serif: ['Fraunces', 'Georgia', 'serif'],
+            mono: ['IBM Plex Mono', 'ui-monospace', 'monospace'],
           }
         }
       }
@@ -53,7 +60,11 @@
   {% block head_extra %}{% endblock %}
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,144,400..650,50;1,144,400..650,50&family=IBM+Plex+Mono:wght@500;600&family=Noto+Nastaliq+Urdu:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/peengh.css') }}">
   <script>
     function handleProductImageError(image) {
@@ -77,8 +88,7 @@
   </script>
 
   <style>
-    /* Brand edge colors */
-    body { border-top: 4px solid #0B2A4A; border-bottom: 4px solid #E99A24; }
+    body { background: #F6F0E6; }
     /* Smooth scroll */
     html { scroll-behavior: smooth; }
     /* Minimum tap target */
@@ -97,38 +107,43 @@
       animation: shimmer 1.5s infinite;
     }
     /* Sticky search shadow */
-    .search-sticky { box-shadow: 0 2px 8px rgba(11,42,74,0.08); }
+    .search-sticky { box-shadow: 0 2px 8px rgba(23,50,79,0.08); }
   </style>
 </head>
-<body class="bg-peengh-cream text-gray-800 font-sans antialiased" x-data="{ mobileMenu: false, filterOpen: false }">
+<body class="bg-peengh-cream text-peengh-navy font-sans antialiased" x-data="{ mobileMenu: false, filterOpen: false }">
 
   <!-- Header -->
-  <header class="bg-peengh-navy text-white sticky top-0 z-50">
-    <div class="max-w-[1200px] mx-auto px-4 h-[120px] sm:h-[140px] md:h-[160px] flex items-center justify-between">
+  <header class="bg-peengh-cream/95 text-peengh-navy sticky top-0 z-50 border-b border-peengh-navy/10 backdrop-blur-md">
+    <div class="max-w-[1240px] mx-auto px-5 sm:px-10 h-[88px] sm:h-24 flex items-center justify-between">
       <!-- Logo -->
-      <a href="/" class="tap-target flex items-center">
-        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Peengh — Khareedo, Soch Samajh Kar" class="h-24 sm:h-32 md:h-40 w-auto flex-shrink-0" onerror="this.src='{{ url_for('static', filename='images/logo-lockup.png') }}'">
+      <a href="/" class="tap-target flex items-center" aria-label="Peengh home — Khareedo, Soch Samajh Kar">
+        <span class="site-brand-lockup">
+          <img src="{{ url_for('static', filename='images/logo-transparent.png') }}" alt="Peengh" class="h-[74px] sm:h-[82px] w-auto flex-shrink-0" onerror="this.src='{{ url_for('static', filename='images/logo-lockup.png') }}'">
+          <span class="site-brand-tagline" lang="ur" dir="rtl">خریدو، سوچ سمجھ کر</span>
+        </span>
       </a>
 
       <!-- Desktop Nav -->
-      <nav class="hidden md:flex items-center gap-8 text-base font-medium">
+      <nav class="hidden md:flex items-center gap-7 text-[15px] font-medium" aria-label="Primary">
         <a href="/mobiles" class="hover:text-peengh-amber transition tap-target flex items-center">Mobiles</a>
+        <a href="/guides" class="hover:text-peengh-amber transition tap-target flex items-center">Guides</a>
         <a href="/about" class="hover:text-peengh-amber transition tap-target flex items-center">About</a>
         <a href="/contact" class="hover:text-peengh-amber transition tap-target flex items-center">Contact</a>
-        <a href="/smart-finder" class="bg-peengh-amber text-peengh-navy px-5 py-2.5 rounded-xl font-bold tap-target hover:bg-white transition">Smart Finder</a>
+        <a href="/smart-finder" class="bg-peengh-amber text-white px-5 py-2.5 rounded-full font-bold tap-target hover:bg-[#9F4F24] transition shadow-lg shadow-peengh-amber/20">Smart Finder</a>
       </nav>
 
       <!-- Mobile Menu Button -->
-      <button @click="mobileMenu = !mobileMenu" class="md:hidden tap-target p-2" aria-label="Menu">
+      <button @click="mobileMenu = !mobileMenu" class="md:hidden tap-target p-2" aria-label="Menu" :aria-expanded="mobileMenu.toString()">
         <svg x-show="!mobileMenu" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
         <svg x-show="mobileMenu" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
     </div>
 
     <!-- Mobile Menu -->
-    <div x-show="mobileMenu" x-transition class="md:hidden bg-peengh-navy border-t border-white/10">
-      <div class="px-4 py-3 space-y-1">
+    <div x-show="mobileMenu" x-transition class="md:hidden bg-peengh-cream border-t border-peengh-navy/10">
+      <div class="px-5 py-3 space-y-1">
         <a href="/mobiles" class="block py-2.5 tap-target hover:text-peengh-amber">Mobiles</a>
+        <a href="/guides" class="block py-2.5 tap-target hover:text-peengh-amber">Guides</a>
         <a href="/smart-finder" class="block py-2.5 tap-target text-peengh-amber font-semibold">Smart Finder</a>
         <a href="/about" class="block py-2.5 tap-target hover:text-peengh-amber">About</a>
         <a href="/contact" class="block py-2.5 tap-target hover:text-peengh-amber">Contact</a>
@@ -143,8 +158,8 @@
   </main>
 
   <!-- Footer -->
-  <footer class="bg-peengh-navy text-white mt-12">
-    <div class="max-w-[1200px] mx-auto px-4 py-10">
+  <footer class="bg-peengh-ink text-white mt-12">
+    <div class="max-w-[1240px] mx-auto px-5 sm:px-10 py-12">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-8">
         <!-- Brand -->
         <div>
@@ -160,6 +175,7 @@
           <h4 class="font-semibold mb-3 text-peengh-amber">Quick Links</h4>
           <div class="space-y-2 text-sm text-gray-300">
             <a href="/mobiles" class="block hover:text-white transition">All Mobiles</a>
+            <a href="/guides" class="block hover:text-white transition">Buying Guides</a>
             <a href="/smart-finder" class="block hover:text-white transition">Smart Finder</a>
             <a href="/about" class="block hover:text-white transition">About Us</a>
             <a href="/contact" class="block hover:text-white transition">Contact</a>
