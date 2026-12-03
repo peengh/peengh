@@ -183,6 +183,12 @@ def enrich_products_with_images(products):
 # Context processor — makes helpers available in all templates
 # ---------------------------------------------------------------------------
 
+def versioned_static(filename):
+    path = os.path.join(app.static_folder, filename)
+    version = int(os.path.getmtime(path)) if os.path.isfile(path) else 0
+    return url_for("static", filename=filename, v=version)
+
+
 @app.context_processor
 def inject_helpers():
     return {
@@ -191,6 +197,7 @@ def inject_helpers():
         "product_placeholder": url_for("static", filename="images/product-placeholder.svg"),
         "absolute_url": absolute_url,
         "pta_label": pta_label,
+        "versioned_static": versioned_static,
     }
 
 
