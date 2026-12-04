@@ -1,6 +1,6 @@
 import unittest
 
-from smart_finder import _parse_money, parse_preferences, rank_phones
+from smart_finder import PRIORITY_OPTIONS, _parse_money, parse_preferences, rank_phones
 
 
 class QueryArgs(dict):
@@ -76,6 +76,29 @@ class SmartFinderRankingTests(unittest.TestCase):
         self.assertEqual(result["likely_approved"][0]["pta_status"], "likely_approved")
         self.assertEqual(result["non_pta"][0]["pta_status"], "non_pta")
         self.assertEqual(result["unknown"][0]["pta_status"], "unknown")
+
+    def test_no_priorities_is_a_balanced_ranking(self):
+        specialist = dict(
+            self.phone,
+            id=2,
+            model_id=2,
+            title="Camera specialist",
+            specs_json=(
+                '{"ram":"12 GB","storage":"512 GB",'
+                '"camera":"200 MP + 50 MP periscope + 50 MP ultra wide",'
+                '"battery":"3000 mAh","display":"LCD 60Hz","chipset":"Unisoc"}'
+            ),
+        )
+        default = rank_phones([self.phone, specialist], self.preferences)["all"]
+        selected = rank_phones(
+            [self.phone, specialist],
+            dict(self.preferences, priorities=list(PRIORITY_OPTIONS)),
+        )["all"]
+        self.assertEqual([phone["id"] for phone in default], [1, 2])
+        self.assertEqual(
+            [phone["id"] for phone in default],
+            [phone["id"] for phone in selected],
+        )
 
 
 if __name__ == "__main__":

@@ -24,6 +24,68 @@ def get_db():
     return conn
 
 
+def merge_product_variant(conn, source_title, target_title):
+    source = conn.execute("SELECT * FROM products WHERE title = ?", (source_title,)).fetchone()
+    target = conn.execute("SELECT * FROM products WHERE title = ?", (target_title,)).fetchone()
+    if not source or not target:
+        return False
+
+    source_offers = conn.execute(
+        "SELECT * FROM offers WHERE product_id = ? ORDER BY id", (source["id"],)
+    ).fetchall()
+    for offer in source_offers:
+        target_offer = conn.execute("""
+            SELECT id FROM offers WHERE product_id = ? AND retailer_id = ?
+            ORDER BY id LIMIT 1
+        """, (target["id"], offer["retailer_id"])).fetchone()
+        if not target_offer:
+            conn.execute("UPDATE offers SET product_id = ? WHERE id = ?", (target["id"], offer["id"]))
+            conn.execute(
+                "UPDATE price_history SET product_id = ? WHERE offer_id = ?",
+                (target["id"], offer["id"]),
+            )
+            continue
+
+        history_rows = conn.execute(
+            "SELECT id, date FROM price_history WHERE offer_id = ?", (offer["id"],)
+        ).fetchall()
+        for history in history_rows:
+            conflict = conn.execute(
+                "SELECT id FROM price_history WHERE product_id = ? AND retailer_id = ? AND date = ?",
+                (target["id"], offer["retailer_id"], history["date"]),
+            ).fetchone()
+            if conflict:
+                conn.execute("DELETE FROM price_history WHERE id = ?", (history["id"],))
+            else:
+                conn.execute(
+                    "UPDATE price_history SET product_id = ?, offer_id = ? WHERE id = ?",
+                    (target["id"], target_offer["id"], history["id"]),
+                )
+        conn.execute("DELETE FROM offers WHERE id = ?", (offer["id"],))
+
+    for history in conn.execute(
+        "SELECT id, retailer_id, date FROM price_history WHERE product_id = ?", (source["id"],)
+    ).fetchall():
+        conflict = conn.execute(
+            "SELECT id FROM price_history WHERE product_id = ? AND retailer_id = ? AND date = ?",
+            (target["id"], history["retailer_id"], history["date"]),
+        ).fetchone()
+        if conflict:
+            conn.execute("DELETE FROM price_history WHERE id = ?", (history["id"],))
+        else:
+            conn.execute(
+                "UPDATE price_history SET product_id = ?, offer_id = NULL WHERE id = ?",
+                (target["id"], history["id"]),
+            )
+
+    conn.execute(
+        "UPDATE products SET view_count = MAX(view_count, ?) WHERE id = ?",
+        (source["view_count"], target["id"]),
+    )
+    conn.execute("DELETE FROM products WHERE id = ?", (source["id"],))
+    return True
+
+
 def init_db():
     """Initialize all tables. Safe to run multiple times."""
     conn = get_db()
@@ -323,6 +385,11 @@ def init_db():
             OR (UPPER(ram) LIKE '%GB' AND CAST(REPLACE(UPPER(ram), 'GB', '') AS INTEGER) > 48)
         )
     """)
+    merge_product_variant(
+        conn,
+        "Apple iPhone 17 Pro 12GB 128GB",
+        "Apple iPhone 17 Pro 12GB 256GB",
+    )
     sync_catalogue_master(conn)
     apply_specification_overrides(conn)
     cursor.execute("DELETE FROM products WHERE device_category = 'other_devices'")

@@ -20,7 +20,7 @@ CURATED_PHONES = [
     ("Apple iPhone 18", "Apple", "128GB", "12GB", 95),
     # 2025 (current/upcoming)
     ("Apple iPhone 17 Pro Max", "Apple", "256GB", "12GB", 100),
-    ("Apple iPhone 17 Pro", "Apple", "128GB", "12GB", 100),
+    ("Apple iPhone 17 Pro", "Apple", "256GB", "12GB", 100),
     ("Apple iPhone 17 Plus", "Apple", "128GB", "8GB", 95),
     ("Apple iPhone 17", "Apple", "128GB", "8GB", 95),
     # 2024 (current market)

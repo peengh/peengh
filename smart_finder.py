@@ -311,7 +311,7 @@ def _scores(metrics):
 
 
 def _weights(preferences):
-    weights = {key: 0.25 for key in PRIORITY_OPTIONS}
+    weights = {key: 1.0 for key in PRIORITY_OPTIONS}
     for priority in preferences["priorities"]:
         weights[priority] = 3.0
     use = preferences["use"]
@@ -325,8 +325,6 @@ def _weights(preferences):
     elif use == "social":
         weights["display"] *= 1.2
         weights["battery"] *= 1.15
-    if not preferences["priorities"]:
-        weights["longevity"] = 0.8
     return weights
 
 
@@ -336,7 +334,7 @@ def _score(product, preferences):
     weights = _weights(preferences)
     total_weight = sum(weights.values())
     score = sum(
-        (scores[key] if scores[key] is not None else 0.1 if key in preferences["priorities"] else 0.35) * weight
+        (scores[key] if scores[key] is not None else 0.35) * weight
         for key, weight in weights.items()
     ) / total_weight
     return score, metrics

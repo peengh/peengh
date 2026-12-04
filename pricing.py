@@ -67,7 +67,7 @@ def infer_likely_pta_status(conn, product_id):
         FROM offers o
         JOIN retailers r ON r.id = o.retailer_id
         JOIN products p ON p.id = o.product_id
-        WHERE o.product_id = ? AND o.in_stock = 1 AND o.price > 100000
+        WHERE o.product_id = ? AND o.in_stock = 1 AND o.price > 0
     """, (product_id,)).fetchall()
     if not rows or rows[0]["device_category"] != "smartphones":
         return 0
@@ -80,7 +80,7 @@ def infer_likely_pta_status(conn, product_id):
         row["id"] for row in rows
         if reference and row["retailer_slug"] != "priceoye"
         and row["pta_status"] in {"unknown", "likely_approved"}
-        and abs(row["price"] - reference) / reference < 0.05
+        and row["price"] >= reference * 0.95
     }
     inferred_ids = [
         row["id"] for row in rows

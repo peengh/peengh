@@ -59,7 +59,7 @@
       <div class="home-pick-main">
         <div>
           <output>Rs {{ "{:,}".format(pick.lowest_price) }}</output>
-          <small>{{ pick.price_offer_count }} current store price{{ 's' if pick.price_offer_count != 1 else '' }}</small>
+          <small>{{ pick.store_count }} current store listings</small>
         </div>
         <div class="home-verdict">
           <b>Compared for you</b>
@@ -118,7 +118,7 @@
               </td>
               <td class="r home-price" data-label="Lowest price">Rs {{ "{:,}".format(p.lowest_price) }}</td>
               <td data-label="PTA category"><span class="home-pta {{ p.price_pta_status }}">{{ pta_label(p.price_pta_status) }}</span></td>
-              <td class="r" data-label="Stores">{{ p.price_offer_count }}</td>
+              <td class="r" data-label="Stores">{{ p.store_count }}</td>
               <td class="r" data-label="Store gap">{% if p.highest_price and p.highest_price > p.lowest_price %}<span class="home-saving">Rs {{ "{:,}".format(p.highest_price - p.lowest_price) }}</span>{% else %}—{% endif %}</td>
               <td class="r home-row-action"><a href="/mobiles/{{ p.slug }}" aria-label="View offers for {{ p.title }}">→</a></td>
             </tr>
@@ -153,14 +153,14 @@
     </div>
   </section>
 
-  {% if pick %}
+  {% if history_product %}
   <section class="home-history" aria-labelledby="history-title">
     <div class="home-wrap home-history-grid">
       <div class="home-history-copy">
         <span class="home-eyebrow">Price context</span>
         <h2 id="history-title">Buy at the right time.</h2>
-        <p>See the recorded daily lowest prices for <strong>{{ pick.title }}</strong>, within its current {{ pta_label(pick.price_pta_status) }} category.</p>
-        <a href="/mobiles/{{ pick.slug }}">View current offers <span aria-hidden="true">→</span></a>
+        <p>See the recorded daily lowest prices for <strong>{{ history_product.title }}</strong>, within its current {{ pta_label(history_product.price_pta_status) }} category.</p>
+        <a href="/mobiles/{{ history_product.slug }}">View current offers <span aria-hidden="true">→</span></a>
       </div>
       <div class="home-history-panel">
         <div class="home-history-head">
@@ -183,8 +183,8 @@
         <div class="home-chart-dates"><span>{{ price_context.first_date }}</span><span>Recorded daily lows</span><span>{{ price_context.last_date }}</span></div>
         {% else %}
         <div class="home-history-empty">
-          <b>{% if price_context.records %}Price history has started.{% else %}Price history is being established.{% endif %}</b>
-          <p>{% if price_context.records %}There is one daily record so far. A trend will appear after the next recorded update.{% else %}There are no records in this PTA category yet. A trend will appear as daily updates accumulate.{% endif %}</p>
+          <b>{% if price_context.records > 1 %}No price movement recorded yet.{% elif price_context.records %}Price history has started.{% else %}Price history is being established.{% endif %}</b>
+          <p>{% if price_context.records > 1 %}The recorded daily lows are unchanged so far.{% elif price_context.records %}There is one daily record so far. A trend will appear after the next recorded update.{% else %}There are no records in this PTA category yet. A trend will appear as daily updates accumulate.{% endif %}</p>
         </div>
         {% endif %}
 
@@ -193,7 +193,7 @@
           <div><span>Recorded low</span><b>Rs {{ "{:,}".format(price_context.lowest) }}</b></div>
           <div><span>Daily-low average</span><b>Rs {{ "{:,}".format(price_context.average) }}</b></div>
           {% endif %}
-          <div><span>Current lowest</span><b>Rs {{ "{:,}".format(pick.lowest_price) }}</b></div>
+          <div><span>Current lowest</span><b>Rs {{ "{:,}".format(history_product.lowest_price) }}</b></div>
         </div>
         {% if price_context.records %}
         <p class="home-history-verdict {{ price_context.trend }}">

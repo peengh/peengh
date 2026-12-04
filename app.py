@@ -56,6 +56,13 @@ PRICED_PRODUCT_SQL = """
           AND COALESCE(NULLIF(available_offer.pta_status, ''), 'unknown') = p.price_pta_status
     )
 """
+CURRENT_STORE_COUNT_SQL = """
+    (SELECT COUNT(DISTINCT current_offer.retailer_id)
+     FROM offers AS current_offer
+     WHERE current_offer.product_id = p.id
+       AND current_offer.in_stock = 1
+       AND current_offer.price > 0)
+"""
 
 
 def absolute_url(path=""):
@@ -205,7 +212,7 @@ def inject_helpers():
 # Home
 # ---------------------------------------------------------------------------
 
-HOMEPAGE_BRANDS = ("Apple", "Samsung", "Xiaomi", "Infinix", "Realme", "Vivo", "Honor", "Huawei")
+HOMEPAGE_BRANDS = ("Apple", "Samsung", "Xiaomi", "Infinix", "Tecno", "Itel", "Realme", "Vivo", "Honor", "Huawei")
 LOCAL_BRAND_IMAGES = {
     "Apple": "/static/images/products/apple-iphone-15.jpg",
     "Samsung": "/static/images/phones/samsung-s24-ultra.png",
@@ -227,14 +234,13 @@ def build_price_history_context(rows, current_price):
         return {
             "records": 0,
             "has_chart": False,
-            "coverage_label": "Price context",
+            "coverage_label": "Daily price history",
             "date_label": "No daily records yet",
         }
 
     prices = [row["price"] for row in records]
     first = datetime.strptime(records[0]["date"], "%Y-%m-%d")
     last = datetime.strptime(records[-1]["date"], "%Y-%m-%d")
-    span = (last - first).days + 1
     average = round(sum(prices) / len(prices))
     lowest = min(prices)
     highest = max(prices)
@@ -252,7 +258,7 @@ def build_price_history_context(rows, current_price):
     )
     return {
         "records": len(records),
-        "has_chart": len(records) > 1,
+        "has_chart": len(records) > 1 and price_range > 0,
         "points": " ".join(points),
         "area_points": f"0,300 {' '.join(points)} 1000,300",
         "lowest": lowest,
@@ -262,7 +268,7 @@ def build_price_history_context(rows, current_price):
         "difference": abs(difference),
         "trend": "below" if difference < 0 else "above" if difference > 0 else "at",
         "date_label": date_label,
-        "coverage_label": f"{span}-day price context",
+        "coverage_label": "Daily price history",
         "first_date": first.strftime("%d %b"),
         "last_date": last.strftime("%d %b"),
     }
@@ -275,9 +281,9 @@ def home():
     trending = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
                p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count,
-               p.view_count, p.storage, p.ram
+               p.view_count, p.storage, p.ram, {CURRENT_STORE_COUNT_SQL} AS store_count
         FROM products p
-        WHERE {PRICED_PRODUCT_SQL}
+        WHERE {PRICED_PRODUCT_SQL} AND {CURRENT_STORE_COUNT_SQL} >= 3
         ORDER BY p.view_count DESC, p.created_at DESC
         LIMIT 8
     """).fetchall()
@@ -296,16 +302,30 @@ def home():
     """).fetchall()
     price_gaps = enrich_products_with_images([dict(r) for r in price_gaps])
 
+    history_product = None
     history_rows = []
-    if trending:
-        history_rows = conn.execute("""
+    history_score = None
+    for product in trending:
+        rows = conn.execute("""
             SELECT date, MIN(price) AS price
             FROM price_history
             WHERE product_id = ? AND pta_status = ? AND price > 0
               AND date >= date('now', '-89 days')
             GROUP BY date ORDER BY date
-        """, (trending[0]["id"], trending[0]["price_pta_status"])).fetchall()
-    price_context = build_price_history_context(history_rows, trending[0]["lowest_price"] if trending else 0)
+        """, (product["id"], product["price_pta_status"])).fetchall()
+        prices = [row["price"] for row in rows]
+        score = (
+            sum(current != previous for previous, current in zip(prices, prices[1:])),
+            len(set(prices)),
+            len(prices),
+        )
+        if history_score is None or score > history_score:
+            history_product = product
+            history_rows = rows
+            history_score = score
+    price_context = build_price_history_context(
+        history_rows, history_product["lowest_price"] if history_product else 0
+    )
 
     brands = []
     for brand_name in HOMEPAGE_BRANDS:
@@ -358,6 +378,7 @@ def home():
         brands=brands,
         stats=stats,
         price_context=price_context,
+        history_product=history_product,
     )
 
 
