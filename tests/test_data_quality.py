@@ -2,7 +2,7 @@ import sqlite3
 import unittest
 
 from daily_update import group_offers
-from database import merge_product_variant
+from database import merge_product_variant, split_s25_fe_storage_variant
 from pricing import infer_likely_pta_status
 
 
@@ -63,6 +63,69 @@ class VariantRepairTests(unittest.TestCase):
         key, grouped = next(iter(groups.items()))
         self.assertTrue(key.endswith("256GB"))
         self.assertEqual({offer["store"] for offer in grouped}, {"curated", "mega", "priceoye"})
+
+    def test_s25_fe_storage_less_offers_use_256gb_not_mega_512gb(self):
+        offers = [
+            {"title": "Samsung Galaxy S25 FE", "store": "curated", "storage": "256GB"},
+            {"title": "Samsung Galaxy S25 FE 8GB RAM 512GB Storage PTA Approved", "store": "mega", "storage": "512GB"},
+            {"title": "Samsung Galaxy S25 FE", "store": "priceoye", "storage": ""},
+            {"title": "Samsung Galaxy S25 FE Dual Sim", "store": "telex", "storage": ""},
+        ]
+        groups = group_offers(offers)
+        self.assertEqual(len(groups), 2)
+        by_storage = {
+            ("256GB" if key.endswith("256GB") else "512GB"): grouped
+            for key, grouped in groups.items()
+        }
+        self.assertEqual(
+            {offer["store"] for offer in by_storage["256GB"]},
+            {"curated", "priceoye", "telex"},
+        )
+        self.assertEqual({offer["store"] for offer in by_storage["512GB"]}, {"mega"})
+
+    def test_s25_fe_database_repair_is_idempotent(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.executescript("""
+            CREATE TABLE products (
+                id INTEGER PRIMARY KEY, title TEXT, brand TEXT, slug TEXT,
+                match_key TEXT, storage TEXT, ram TEXT, lowest_price INTEGER,
+                highest_price INTEGER, price_offer_count INTEGER, view_count INTEGER
+            );
+            CREATE TABLE retailers (id INTEGER PRIMARY KEY, slug TEXT);
+            CREATE TABLE offers (
+                id INTEGER PRIMARY KEY, product_id INTEGER, retailer_id INTEGER,
+                title TEXT
+            );
+            CREATE TABLE price_history (
+                id INTEGER PRIMARY KEY, product_id INTEGER, retailer_id INTEGER,
+                offer_id INTEGER, date TEXT, UNIQUE(product_id, retailer_id, date)
+            );
+            INSERT INTO products VALUES (
+                1, 'Samsung Galaxy S25 FE 8GB 512GB', 'Samsung',
+                'samsung-galaxy-s25-fe-8gb-512gb', 'SAMSUNG GALAXY S25 FE 512GB',
+                '512GB', '8GB', 185999, 254998, 4, 10
+            );
+            INSERT INTO retailers VALUES (1, 'priceoye'), (2, 'mega'), (3, 'telex');
+            INSERT INTO offers VALUES
+                (1, 1, 1, 'Samsung Galaxy S25 FE'),
+                (2, 1, 2, 'Samsung Galaxy S25 FE 8GB RAM 512GB Storage'),
+                (3, 1, 3, 'Samsung Galaxy S25 FE Dual Sim');
+            INSERT INTO price_history VALUES (1, 1, 1, 1, '2026-12-15');
+        """)
+        self.assertEqual(split_s25_fe_storage_variant(conn), 2)
+        target = conn.execute("SELECT * FROM products WHERE storage = '256GB'").fetchone()
+        self.assertEqual(target["title"], "Samsung Galaxy S25 FE 8GB 256GB")
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM offers WHERE product_id = ?", (target["id"],)).fetchone()[0],
+            2,
+        )
+        self.assertEqual(
+            conn.execute("SELECT product_id FROM price_history WHERE id = 1").fetchone()[0],
+            target["id"],
+        )
+        self.assertEqual(split_s25_fe_storage_variant(conn), 0)
+        conn.close()
 
     def test_invalid_variant_is_merged_without_losing_valid_offers(self):
         conn = sqlite3.connect(":memory:")

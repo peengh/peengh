@@ -54,6 +54,7 @@ CURATED_PHONES = [
     ("Samsung Galaxy S25", "Samsung", "128GB", "8GB", 95),
     ("Samsung Galaxy S25 Slim", "Samsung", "256GB", "12GB", 85),
     ("Samsung Galaxy S25 Edge", "Samsung", "256GB", "12GB", 85),
+    ("Samsung Galaxy S25 FE", "Samsung", "256GB", "8GB", 85),
     # S24 Series (current)
     ("Samsung Galaxy S24 Ultra", "Samsung", "256GB", "12GB", 90),
     ("Samsung Galaxy S24 Plus", "Samsung", "256GB", "12GB", 85),

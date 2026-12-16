@@ -71,6 +71,16 @@ def absolute_url(path=""):
     return f"{config.SITE_URL}/{str(path).lstrip('/')}"
 
 
+def format_pkt_timestamp(value):
+    if not value:
+        return ""
+    try:
+        parsed = parse_timestamp(value).astimezone(timezone(timedelta(hours=5)))
+    except (TypeError, ValueError):
+        return ""
+    return f"{parsed.day} {parsed:%b %Y, %H:%M} PKT"
+
+
 @app.before_request
 def redirect_pk_domains():
     host = request.host.split(":", 1)[0].lower().rstrip(".")
@@ -288,19 +298,29 @@ def home():
         LIMIT 8
     """).fetchall()
     trending = enrich_products_with_images([dict(r) for r in trending])
+    trending_ids = [product["id"] for product in trending]
     if trending:
         trending[0]["model_name"] = standard_model_name(trending[0]["title"], trending[0]["brand"])
 
+    exclusion_sql = ""
+    exclusion_params = []
+    if trending_ids:
+        exclusion_sql = f"AND p.id NOT IN ({','.join('?' for _ in trending_ids)})"
+        exclusion_params = trending_ids
     price_gaps = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
                p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count,
                (p.highest_price - p.lowest_price) AS savings
         FROM products p
         WHERE {PRICED_PRODUCT_SQL} AND p.highest_price > p.lowest_price
+              {exclusion_sql}
         ORDER BY savings DESC
         LIMIT 6
-    """).fetchall()
+    """, exclusion_params).fetchall()
     price_gaps = enrich_products_with_images([dict(r) for r in price_gaps])
+    latest_scrape = conn.execute("""
+        SELECT MAX(scraped_at) FROM offers WHERE in_stock = 1 AND price > 0
+    """).fetchone()[0]
 
     history_product = None
     history_rows = []
@@ -379,6 +399,7 @@ def home():
         stats=stats,
         price_context=price_context,
         history_product=history_product,
+        last_price_update=format_pkt_timestamp(latest_scrape),
     )
 
 
@@ -1145,7 +1166,8 @@ def sitemap():
 
     for path in (
         url_for("home"), url_for("smart_finder"), *CATALOGUE_PATHS.values(),
-        url_for("guides"), url_for("about"), url_for("contact"), url_for("privacy"),
+        url_for("guides"), url_for("redmi_13_camera_review"),
+        url_for("about"), url_for("contact"), url_for("privacy"),
     ):
         add_entry(path)
 
@@ -1211,6 +1233,11 @@ def health():
 @app.route("/guides")
 def guides():
     return render_template("guides.html")
+
+
+@app.route("/guides/redmi-13-camera-review-pakistan-under-50000")
+def redmi_13_camera_review():
+    return render_template("guide_redmi_13.html")
 
 
 @app.route("/about")

@@ -55,8 +55,9 @@
   --sans: 'Switzer', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
+.font-urdu { font-family: 'Noto Nastaliq Urdu', serif; }
 .site-brand-lockup { position: relative; display: block; }
-.site-brand-tagline { position: absolute; right: 0; bottom: -1px; left: 35%; color: var(--ink); font-family: 'Noto Nastaliq Urdu', serif; font-size: 11px; font-weight: 500; line-height: 1.8; text-align: center; white-space: nowrap; }
+.site-brand-tagline { position: absolute; right: -20%; bottom: -24px; left: 20%; color: var(--ink); font-family: 'Noto Nastaliq Urdu', serif; font-size: 22px; font-weight: 500; line-height: 1.8; text-align: center; white-space: nowrap; }
 .home-wrap { max-width: 1240px; margin: 0 auto; padding-left: 40px; padding-right: 40px; }
 .home-hero { position: relative; padding: 68px 0 56px; background: radial-gradient(circle at 85% 12%, rgba(184,95,46,.13), transparent 28%), var(--paper); }
 .home-hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }

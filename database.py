@@ -86,6 +86,72 @@ def merge_product_variant(conn, source_title, target_title):
     return True
 
 
+def split_s25_fe_storage_variant(conn):
+    source = conn.execute(
+        "SELECT * FROM products WHERE title = 'Samsung Galaxy S25 FE 8GB 512GB'"
+    ).fetchone()
+    if not source:
+        return 0
+
+    target_title = "Samsung Galaxy S25 FE 8GB 256GB"
+    target = conn.execute("SELECT id FROM products WHERE title = ?", (target_title,)).fetchone()
+    if target:
+        target_id = target["id"]
+    else:
+        product = dict(source)
+        product.pop("id", None)
+        product.update({
+            "title": target_title,
+            "slug": "samsung-galaxy-s25-fe-8gb-256gb",
+            "match_key": re.sub(r"\b512GB\b", "256GB", source["match_key"], flags=re.I),
+            "storage": "256GB",
+            "lowest_price": 0,
+            "highest_price": 0,
+            "price_offer_count": 0,
+        })
+        columns = ", ".join(product)
+        placeholders = ", ".join("?" for _ in product)
+        cursor = conn.execute(
+            f"INSERT INTO products ({columns}) VALUES ({placeholders})",
+            tuple(product.values()),
+        )
+        target_id = cursor.lastrowid
+
+    offers = conn.execute("""
+        SELECT o.id, o.title, o.retailer_id
+        FROM offers o
+        WHERE o.product_id = ?
+        ORDER BY o.id
+    """, (source["id"],)).fetchall()
+    moved = 0
+    for offer in offers:
+        if re.search(r"\b(?:64|128|256|512)\s*GB\b|\b1\s*TB\b", offer["title"], re.I):
+            continue
+        target_offer = conn.execute("""
+            SELECT id FROM offers WHERE product_id = ? AND retailer_id = ?
+        """, (target_id, offer["retailer_id"])).fetchone()
+        history_rows = conn.execute(
+            "SELECT id, date FROM price_history WHERE offer_id = ?", (offer["id"],)
+        ).fetchall()
+        for history in history_rows:
+            conflict = conn.execute("""
+                SELECT id FROM price_history
+                WHERE product_id = ? AND retailer_id = ? AND date = ? AND offer_id != ?
+            """, (target_id, offer["retailer_id"], history["date"], offer["id"])).fetchone()
+            if conflict:
+                conn.execute("DELETE FROM price_history WHERE id = ?", (history["id"],))
+            else:
+                conn.execute("""
+                    UPDATE price_history SET product_id = ?, offer_id = ? WHERE id = ?
+                """, (target_id, target_offer["id"] if target_offer else offer["id"], history["id"]))
+        if target_offer:
+            conn.execute("DELETE FROM offers WHERE id = ?", (offer["id"],))
+        else:
+            conn.execute("UPDATE offers SET product_id = ? WHERE id = ?", (target_id, offer["id"]))
+        moved += 1
+    return moved
+
+
 def init_db():
     """Initialize all tables. Safe to run multiple times."""
     conn = get_db()
@@ -390,6 +456,7 @@ def init_db():
         "Apple iPhone 17 Pro 12GB 128GB",
         "Apple iPhone 17 Pro 12GB 256GB",
     )
+    split_s25_fe_storage_variant(conn)
     sync_catalogue_master(conn)
     apply_specification_overrides(conn)
     cursor.execute("DELETE FROM products WHERE device_category = 'other_devices'")

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <meta name="description" content="{% block meta_desc %}Compare mobile phone prices in Pakistan from TeleX and Mega.pk. Khareedo, Soch Samajh Kar.{% endblock %}">
+  <meta name="description" content="{% block meta_desc %}Compare mobile phone prices across trusted retailers in Pakistan. Khareedo, Soch Samajh Kar.{% endblock %}">
   <title>{% block title %}Peengh{% endblock %}</title>
   <link rel="canonical" href="{% block canonical_url %}{{ absolute_url(request.path) }}{% endblock %}">
   <meta property="og:site_name" content="Peengh">
@@ -114,11 +114,11 @@
 
   <!-- Header -->
   <header class="bg-peengh-cream/95 text-peengh-navy sticky top-0 z-50 border-b border-peengh-navy/10 backdrop-blur-md">
-    <div class="max-w-[1240px] mx-auto px-5 sm:px-10 h-[88px] sm:h-24 flex items-center justify-between">
+    <div class="max-w-[1240px] mx-auto px-5 sm:px-10 h-28 sm:h-[120px] flex items-center justify-between">
       <!-- Logo -->
       <a href="/" class="tap-target flex items-center" aria-label="Peengh home — Khareedo, Soch Samajh Kar">
         <span class="site-brand-lockup">
-          <img src="{{ url_for('static', filename='images/logo-transparent.png') }}" alt="Peengh" class="h-[74px] sm:h-[82px] w-auto flex-shrink-0" onerror="this.src='{{ url_for('static', filename='images/logo-lockup.png') }}'">
+          <img src="{{ url_for('static', filename='images/logo-transparent.png') }}" alt="Peengh" class="h-16 sm:h-[70px] w-auto flex-shrink-0" onerror="this.src='{{ url_for('static', filename='images/logo-lockup.png') }}'">
           <span class="site-brand-tagline" lang="ur" dir="rtl">خریدو، سوچ سمجھ کر</span>
         </span>
       </a>

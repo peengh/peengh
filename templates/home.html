@@ -37,7 +37,7 @@
           class="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-xl overflow-hidden z-40 text-left"
         ></div>
       </div>
-      <p class="home-search-note">Live catalogue search across current retailer offers.</p>
+      <p class="home-search-note">Live catalogue search across current retailer offers.{% if last_price_update %}<br>Prices updated {{ last_price_update }}.{% endif %}</p>
       <nav class="home-quick-picks" aria-label="Smart Finder quick picks">
         <span>Quick picks</span>
         <a href="{{ url_for('smart_finder', needs='Best camera phone under Rs 100,000', submitted=1) }}">Great cameras</a>
@@ -48,8 +48,8 @@
     </div>
 
     {% if pick %}
-    <aside class="home-pick-card" aria-label="Current Peengh trending pick">
-      <span class="home-pick-label">Peengh trending pick</span>
+    <aside class="home-pick-card" aria-label="Peengh most compared phone">
+      <span class="home-pick-label">Peengh most compared</span>
       <div class="home-pick-name">{{ pick.model_name or pick.title }}</div>
       <div class="home-pick-variant">
         {% if pick.ram %}{{ pick.ram.upper().replace('GB', ' GB') }} RAM · {% endif %}
@@ -119,7 +119,7 @@
               <td class="r home-price" data-label="Lowest price">Rs {{ "{:,}".format(p.lowest_price) }}</td>
               <td data-label="PTA category"><span class="home-pta {{ p.price_pta_status }}">{{ pta_label(p.price_pta_status) }}</span></td>
               <td class="r" data-label="Stores">{{ p.store_count }}</td>
-              <td class="r" data-label="Store gap">{% if p.highest_price and p.highest_price > p.lowest_price %}<span class="home-saving">Rs {{ "{:,}".format(p.highest_price - p.lowest_price) }}</span>{% else %}—{% endif %}</td>
+              <td class="r" data-label="Store gap">{% if p.highest_price and p.highest_price > p.lowest_price %}<span class="home-saving">Rs {{ "{:,}".format(p.highest_price - p.lowest_price) }}</span>{% elif p.store_count == p.price_offer_count %}<span class="text-xs text-peengh-muted">Same price at {{ p.store_count }} stores</span>{% else %}<span class="text-xs text-peengh-muted">No same-category gap</span>{% endif %}</td>
               <td class="r home-row-action"><a href="/mobiles/{{ p.slug }}" aria-label="View offers for {{ p.title }}">→</a></td>
             </tr>
             {% endfor %}

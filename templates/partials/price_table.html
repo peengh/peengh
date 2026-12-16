@@ -10,7 +10,6 @@
         <th class="text-left py-2.5 px-3 text-xs font-semibold text-gray-500 uppercase">Price</th>
         <th class="text-left py-2.5 px-3 text-xs font-semibold text-gray-500 uppercase">PTA</th>
         <th class="text-left py-2.5 px-3 text-xs font-semibold text-gray-500 uppercase">Stock</th>
-        <th class="text-left py-2.5 px-3 text-xs font-semibold text-gray-500 uppercase">Updated</th>
         <th class="text-right py-2.5 px-3 text-xs font-semibold text-gray-500 uppercase">Action</th>
       </tr>
     </thead>
@@ -30,6 +29,7 @@
           <span class="font-bold {% if o.is_lowest %}text-peengh-teal text-base{% else %}text-gray-800{% endif %}">
             Rs {{ "{:,}".format(o.price) }}
           </span>
+          <div class="text-[10px] text-gray-400 mt-1">Checked {{ human_time_ago(o.last_checked or o.scraped_at) }}</div>
         </td>
         <td class="py-3 px-3">
           {% if o.pta_status == 'approved' %}
@@ -54,9 +54,6 @@
           {% else %}
           <span class="text-xs font-medium text-amber-600">Out of Stock</span>
           {% endif %}
-        </td>
-        <td class="py-3 px-3 text-xs text-gray-400">
-          {{ human_time_ago(o.last_checked) }}
         </td>
         <td class="py-3 px-3 text-right">
           <a href="{{ o.url }}" target="_blank" rel="noopener" class="inline-block bg-peengh-navy text-white text-xs font-semibold px-4 py-2 rounded-lg tap-target hover:bg-peengh-amber transition">
@@ -87,11 +84,12 @@
       <span class="text-[10px] font-medium text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">Out</span>
       {% endif %}
     </div>
-    <div class="flex items-baseline gap-2 mb-2">
+    <div class="flex items-baseline gap-2 mb-1">
       <span class="text-lg font-extrabold {% if o.is_lowest %}text-peengh-teal{% else %}text-gray-800{% endif %}">
         Rs {{ "{:,}".format(o.price) }}
       </span>
     </div>
+    <div class="mb-2 text-[10px] text-gray-400">Checked {{ human_time_ago(o.last_checked or o.scraped_at) }}</div>
     <div class="mb-2 text-[10px] font-medium {% if o.pta_status == 'approved' %}text-green-700{% elif o.pta_status == 'likely_approved' %}text-teal-700{% elif o.pta_status == 'non_pta' %}text-amber-700{% else %}text-gray-400{% endif %}">
       {% if o.pta_status == 'approved' %}PTA approved{% elif o.pta_status == 'likely_approved' %}Likely PTA-approved — estimated from price similarity{% elif o.pta_status == 'non_pta' %}Non-PTA — registration may be required{% else %}PTA status not specified{% endif %}
     </div>
@@ -101,8 +99,7 @@
       {% if o.condition != 'unknown' %}<span>{{ {'new': 'New', 'used': 'Used', 'refurbished': 'Refurbished'}[o.condition] }}</span>{% endif %}
     </div>
     {% endif %}
-    <div class="flex items-center justify-between">
-      <span class="text-[10px] text-gray-400">Updated {{ human_time_ago(o.last_checked) }}</span>
+    <div class="flex items-center justify-end">
       <a href="{{ o.url }}" target="_blank" rel="noopener" class="bg-peengh-navy text-white text-xs font-semibold px-4 py-2 rounded-lg tap-target hover:bg-peengh-amber transition">
         Go to Store
       </a>
