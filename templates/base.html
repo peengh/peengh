@@ -126,9 +126,8 @@
       <!-- Desktop Nav -->
       <nav class="hidden md:flex items-center gap-7 text-[15px] font-medium" aria-label="Primary">
         <a href="/mobiles" class="hover:text-peengh-amber transition tap-target flex items-center">Mobiles</a>
-        <a href="/guides" class="hover:text-peengh-amber transition tap-target flex items-center">Guides</a>
-        <a href="/about" class="hover:text-peengh-amber transition tap-target flex items-center">About</a>
-        <a href="/contact" class="hover:text-peengh-amber transition tap-target flex items-center">Contact</a>
+        <a href="/compare" class="hover:text-peengh-amber transition tap-target flex items-center">Compare</a>
+        <a href="/#picks" class="hover:text-peengh-amber transition tap-target flex items-center" @click="mobileMenu = false">Peengh Picks</a>
         <a href="/smart-finder" class="bg-peengh-amber text-white px-5 py-2.5 rounded-full font-bold tap-target hover:bg-[#9F4F24] transition shadow-lg shadow-peengh-amber/20">Smart Finder</a>
       </nav>
 
@@ -143,11 +142,9 @@
     <div x-show="mobileMenu" x-transition class="md:hidden bg-peengh-cream border-t border-peengh-navy/10">
       <div class="px-5 py-3 space-y-1">
         <a href="/mobiles" class="block py-2.5 tap-target hover:text-peengh-amber">Mobiles</a>
-        <a href="/guides" class="block py-2.5 tap-target hover:text-peengh-amber">Guides</a>
+        <a href="/compare" class="block py-2.5 tap-target hover:text-peengh-amber">Compare</a>
+        <a href="/#picks" class="block py-2.5 tap-target hover:text-peengh-amber" @click="mobileMenu = false">Peengh Picks</a>
         <a href="/smart-finder" class="block py-2.5 tap-target text-peengh-amber font-semibold">Smart Finder</a>
-        <a href="/about" class="block py-2.5 tap-target hover:text-peengh-amber">About</a>
-        <a href="/contact" class="block py-2.5 tap-target hover:text-peengh-amber">Contact</a>
-        <a href="/privacy" class="block py-2.5 tap-target hover:text-peengh-amber">Privacy</a>
       </div>
     </div>
   </header>
@@ -175,6 +172,8 @@
           <h4 class="font-semibold mb-3 text-peengh-amber">Quick Links</h4>
           <div class="space-y-2 text-sm text-gray-300">
             <a href="/mobiles" class="block hover:text-white transition">All Mobiles</a>
+            <a href="/compare" class="block hover:text-white transition">Compare</a>
+            <a href="/#picks" class="block hover:text-white transition">Peengh Picks</a>
             <a href="/guides" class="block hover:text-white transition">Buying Guides</a>
             <a href="/smart-finder" class="block hover:text-white transition">Smart Finder</a>
             <a href="/about" class="block hover:text-white transition">About Us</a>
@@ -205,6 +204,12 @@
   </script>
 
   <script src="{{ url_for('static', filename='js/peengh.js') }}"></script>
+  <dialog id="watch" aria-labelledby="watch-title">
+    <div class="watch-head"><h2 class="home-gap-title" id="watch-title">Saved phones</h2><form method="dialog"><button class="home-ghost">Close</button></form></div>
+    <p class="home-note">Saved in this browser. Open this list to check your target prices. No email or push notifications are sent.</p>
+    <p role="status" id="watch-status"></p><div id="watch-list"></div>
+  </dialog>
+  <script src="{{ versioned_static('js/watch.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

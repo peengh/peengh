@@ -35,6 +35,8 @@
           </div>
           <div class="flex-1 text-center sm:text-left">
             <h1 class="text-lg sm:text-2xl font-bold text-peengh-navy leading-tight mb-2">{{ product.title }}</h1>
+            {% from 'partials/save.html' import save %}
+            {{ save(product,product.price_pta_status) }}
             <p class="text-sm text-gray-500 mb-4">{{ product.brand }}</p>
 
             <!-- Storage badges -->

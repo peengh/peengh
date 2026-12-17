@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Compare mobile phones in Pakistan | Peengh{% endblock %}
+{% block content %}
+<section class="home-picks">
+  <div class="home-wrap">
+    <div class="home-picks-head"><div>
+      <span class="home-eyebrow">Side by side</span>
+      <h2>Compare phones</h2>
+      <p>Choose two models and check their storage variants. Prices are compared only within a shared PTA category.</p>
+    </div></div>
+    {% if invalid %}<p role="alert">Choose two different phones from the lists below.</p>{% endif %}
+    <form method="get" action="/compare" class="compare-pair">
+      <input type="hidden" name="go" value="1">
+      {% for key in ['first','second'] %}
+      {% set current = selected[loop.index0] %}
+      <label>Phone {{ loop.index }}
+        <input type="search" class="home-ghost" placeholder="Filter by model" aria-label="Filter phone {{ loop.index }}">
+        <select required name="{{ key }}" class="home-ghost">
+          <option value="">Select a phone</option>
+          {% for item in items %}<option value="{{ item.slug }}" {% if item.slug == current %}selected{% endif %}>{{ item.title }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+      <button class="home-buy">Compare phones</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.compare-pair label').forEach(label => {
+  const field = label.querySelector('input'), list = label.querySelector('select');
+  const options = Array.from(list.options);
+  field.addEventListener('input', () => {
+    const words = field.value.trim().toLowerCase().split(/\s+/);
+    const matches = options.slice(1).filter(o => words.every(w => o.text.toLowerCase().includes(w)));
+    list.replaceChildren(options[0], ...matches);
+    list.selectedIndex = matches.length === 1 ? 1 : 0;
+    options[0].text = matches.length ? 'Select a phone (' + matches.length + ')' : 'No matches';
+  });
+});
+</script>
+{% endblock %}

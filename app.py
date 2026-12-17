@@ -23,7 +23,10 @@ from pricing import (
     refresh_product_price_summary,
     summarize_offers,
 )
+from werkzeug.datastructures import MultiDict
 from smart_finder import (
+    BUDGET_RANGES,
+    _metrics,
     BRAND_OPTIONS,
     BUDGET_OPTIONS,
     PRIORITY_OPTIONS,
@@ -62,6 +65,14 @@ CURRENT_STORE_COUNT_SQL = """
      WHERE current_offer.product_id = p.id
        AND current_offer.in_stock = 1
        AND current_offer.price > 0)
+"""
+APPROVED_STORE_COUNT_SQL = """
+    (SELECT COUNT(DISTINCT approved_offer.retailer_id)
+     FROM offers AS approved_offer
+     WHERE approved_offer.product_id = p.id
+       AND approved_offer.in_stock = 1
+       AND approved_offer.price > 0
+       AND approved_offer.pta_status = 'approved')
 """
 
 
@@ -288,36 +299,139 @@ def build_price_history_context(rows, current_price):
 def home():
     conn = get_db_conn()
 
-    trending = conn.execute(f"""
+    popular = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
                p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count,
-               p.view_count, p.storage, p.ram, {CURRENT_STORE_COUNT_SQL} AS store_count
+               p.view_count, p.storage, p.ram, {APPROVED_STORE_COUNT_SQL} AS store_count
         FROM products p
-        WHERE {PRICED_PRODUCT_SQL} AND {CURRENT_STORE_COUNT_SQL} >= 3
-        ORDER BY p.view_count DESC, p.created_at DESC
-        LIMIT 8
+        WHERE {PRICED_PRODUCT_SQL} AND p.device_category='smartphones'
+          AND p.price_pta_status='approved' AND {APPROVED_STORE_COUNT_SQL} >= 3
+        ORDER BY p.view_count DESC, p.created_at DESC, p.id
     """).fetchall()
+    # Keep popular models visible at different price points.
+    trending = []
+    for low, high, count in [(0,50000,2),(50000,100000,2),(100000,250000,2),(250000,float("inf"),2)]:
+        trending.extend([p for p in popular if low < p["lowest_price"] <= high][:count])
+    ids = {p["id"] for p in trending}
+    trending.extend([p for p in popular if p["id"] not in ids][:8-len(trending)])
     trending = enrich_products_with_images([dict(r) for r in trending])
-    trending_ids = [product["id"] for product in trending]
-    if trending:
-        trending[0]["model_name"] = standard_model_name(trending[0]["title"], trending[0]["brand"])
+    # One current price per retailer within the displayed PTA group.
+    for item in trending:
+        item["stores"] = conn.execute("""
+            SELECT r.name, MIN(o.price) AS price FROM offers o
+            JOIN retailers r ON r.id=o.retailer_id
+            WHERE o.product_id=? AND o.price>0 AND o.in_stock=1
+              AND COALESCE(NULLIF(o.pta_status,''),'unknown')=?
+            GROUP BY r.id ORDER BY price, r.name
+        """, (item["id"], item["price_pta_status"])).fetchall()
+        if item["stores"]:
+            item["lowest_price"] = item["stores"][0]["price"]
+            item["highest_price"] = item["stores"][-1]["price"]
+    featured = max(trending, key=lambda p: p["view_count"], default=None)
+    if featured:
+        featured["model_name"] = standard_model_name(featured["title"], featured["brand"])
 
+    focus = request.args.get("focus","camera")
+    focuses = {"camera":"Camera","performance":"Gaming","battery":"Battery","value":"Value"}
+    if focus not in focuses:
+        focus = "camera"
+    budget = request.args.get("budget", type=int)
+    if budget not in dict(BUDGET_OPTIONS):
+        budget = None
+    prefs = parse_preferences(MultiDict())
+    prefs.update(pta="approved", priorities=[] if focus=="value" else [focus],
+                 brand="any", storage=None, use="everyday")
+    prefs["budget_min"], prefs["budget_max"] = BUDGET_RANGES.get(budget,(None,None))
+    candidates = [dict(r) for r in conn.execute(f"""
+        SELECT p.*, MIN(o.price) AS approved_price FROM products p
+        JOIN offers o ON o.product_id=p.id
+        WHERE p.device_category='smartphones' AND {PRICED_PRODUCT_SQL}
+          AND o.pta_status='approved' AND o.price>0 AND o.in_stock=1
+          AND {APPROVED_STORE_COUNT_SQL} >= 3
+        GROUP BY p.id
+    """)]
+    ranked = rank_phones(candidates, prefs, limit=max(1,len(candidates)))["all"]
+    if focus == "value":
+        # Prefer lower prices among models with substantial specification coverage.
+        ranked = [p for p in ranked if p.get("ram") and p.get("storage") and p.get("specs_json") not in (None, "", "{}")]
+        ranked.sort(key=lambda p: -(p["score"] / (p["price"] ** 0.5)))
+    else:
+        ranked = [p for p in ranked if not p["cautions"]]
+    selected = ranked[:3]
+    if budget is None:
+        selected = []
+        for low, high in [(0,50000),(50000,100000),(100000,250000)]:
+            match = next((p for p in ranked if low < p["price"] <= high), None)
+            if match:
+                selected.append(match)
+        selected.extend([p for p in ranked if p not in selected][:3-len(selected)])
+    picks = enrich_products_with_images(selected)
+    for p in picks:
+        metrics = _metrics(p)
+        p["highlight"] = p["reasons"][-1] if len(p["reasons"])>1 else "Listed specifications available"
+        p["tier"] = ("Up to Rs 50k" if p["price"]<=50000 else "Rs 50k–100k" if p["price"]<=100000
+                     else "Rs 100k–250k" if p["price"]<=250000 else "Above Rs 250k")
+        p["tradeoff"] = {"camera":"Megapixels alone cannot predict low-light quality.",
+            "performance":"Check sustained frame rates for your favourite games.",
+            "battery":"Screen brightness and network use affect battery life.",
+            "value":"Check software support and warranty before buying."}[focus]
+        for field, label in [("storage","storage"),("ram","RAM")]:
+            capacity = metrics[field]
+            other = next((q for q in picks if q["price"]<=p["price"] and _metrics(q)[field]>capacity),None)
+            if capacity and other:
+                p["tradeoff"] = f'{capacity}GB {label}. A cheaper or equal-priced pick offers {_metrics(other)[field]}GB.'
+                break
+
+    excluded_ids = [p["id"] for p in trending + picks]
     exclusion_sql = ""
-    exclusion_params = []
-    if trending_ids:
-        exclusion_sql = f"AND p.id NOT IN ({','.join('?' for _ in trending_ids)})"
-        exclusion_params = trending_ids
+    if excluded_ids:
+        exclusion_sql = f"AND p.id NOT IN ({','.join('?' for _ in excluded_ids)})"
     price_gaps = conn.execute(f"""
-        SELECT p.id, p.title, p.brand, p.slug, p.image_url,
-               p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count,
-               (p.highest_price - p.lowest_price) AS savings
-        FROM products p
-        WHERE {PRICED_PRODUCT_SQL} AND p.highest_price > p.lowest_price
-              {exclusion_sql}
-        ORDER BY savings DESC
-        LIMIT 6
-    """, exclusion_params).fetchall()
+        WITH store_prices AS (
+            SELECT product_id, retailer_id, pta_status, MIN(price) AS price
+            FROM offers WHERE in_stock=1 AND price>0 AND pta_status IN ('approved','non_pta')
+            GROUP BY product_id, retailer_id, pta_status
+        )
+        SELECT p.id,p.title,p.brand,p.slug,p.image_url,p.storage,p.price_pta_status,
+               MIN(s.price) AS lowest_price, MAX(s.price) AS highest_price,
+               MAX(s.price)-MIN(s.price) AS savings
+        FROM products p JOIN store_prices s ON s.product_id=p.id AND s.pta_status=p.price_pta_status
+        WHERE {PRICED_PRODUCT_SQL} {exclusion_sql}
+        GROUP BY p.id HAVING COUNT(*)>=2 AND MAX(s.price)>MIN(s.price)
+        ORDER BY savings DESC,p.id LIMIT 6
+    """, excluded_ids).fetchall()
     price_gaps = enrich_products_with_images([dict(r) for r in price_gaps])
+
+    # Historical changes use the exact same variant and approved PTA status.
+    drops = conn.execute(f"""
+        WITH latest AS (
+          SELECT MAX(date) AS checked FROM price_history WHERE pta_status='approved'
+            AND price>0 AND date BETWEEN date('now','-3 days') AND date('now')
+        ), prior AS (
+          SELECT product_id, MIN(price) AS previous, date AS baseline FROM price_history
+          WHERE date=date((SELECT checked FROM latest),'-7 days') AND pta_status='approved' AND price>0 GROUP BY product_id
+        ), current_prices AS (
+          SELECT product_id, MIN(price) AS current_price FROM offers
+          WHERE in_stock=1 AND price>0 AND pta_status='approved' GROUP BY product_id
+        )
+        SELECT p.title,p.slug,p.image_url,p.brand,p.storage,p.id,previous,current_price,
+               previous-current_price AS drop_amount, baseline,(SELECT checked FROM latest) AS checked
+        FROM products p JOIN prior ON prior.product_id=p.id JOIN current_prices c ON c.product_id=p.id
+        WHERE {PRICED_PRODUCT_SQL} AND p.device_category='smartphones'
+          AND p.price_pta_status='approved' AND previous>current_price AND current_price=(
+          SELECT MIN(ph.price) FROM price_history ph WHERE ph.product_id=p.id AND ph.pta_status='approved'
+            AND ph.date=(SELECT checked FROM latest) AND ph.price>0)
+        ORDER BY drop_amount DESC,p.id LIMIT 3
+    """).fetchall()
+    drops = enrich_products_with_images([dict(r) for r in drops])
+    pairs = []
+    for low, high in [(0,50000),(50000,100000),(100000,250000)]:
+        pool = [p for p in popular if low < p["lowest_price"] <= high]
+        if pool:
+            left = pool[0]
+            options = [p for p in pool if p["brand"]!=left["brand"] and abs(p["lowest_price"]-left["lowest_price"])<=left["lowest_price"]*.2]
+            if options:
+                pairs.append((left,options[0]))
     latest_scrape = conn.execute("""
         SELECT MAX(scraped_at) FROM offers WHERE in_stock = 1 AND price > 0
     """).fetchone()[0]
@@ -325,14 +439,16 @@ def home():
     history_product = None
     history_rows = []
     history_score = None
-    for product in trending:
+    requested = request.args.get("history")
+    history_pool = [p for p in trending + picks if p["slug"] == requested] or trending
+    for product in history_pool:
         rows = conn.execute("""
             SELECT date, MIN(price) AS price
             FROM price_history
             WHERE product_id = ? AND pta_status = ? AND price > 0
-              AND date >= date('now', '-89 days')
+              AND date BETWEEN date('now', '-29 days') AND date('now')
             GROUP BY date ORDER BY date
-        """, (product["id"], product["price_pta_status"])).fetchall()
+        """, (product["id"], "approved")).fetchall()
         prices = [row["price"] for row in rows]
         score = (
             sum(current != previous for previous, current in zip(prices, prices[1:])),
@@ -340,52 +456,28 @@ def home():
             len(prices),
         )
         if history_score is None or score > history_score:
-            history_product = product
+            history_product = dict(product, price_pta_status="approved", lowest_price=product.get("price", product["lowest_price"]))
             history_rows = rows
             history_score = score
     price_context = build_price_history_context(
         history_rows, history_product["lowest_price"] if history_product else 0
     )
 
+    if price_context["records"]:
+        price_context["recent"] = history_rows[-1]["date"] >= (datetime.now(timezone.utc).date() - timedelta(days=3)).isoformat()
     brands = []
     for brand_name in HOMEPAGE_BRANDS:
         count = conn.execute(f"""
             SELECT COUNT(*) FROM products p WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
         """, (brand_name,)).fetchone()[0]
-        representatives = conn.execute(f"""
-            SELECT id, title, brand, slug, image_url, storage
-            FROM products p WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
-            ORDER BY CASE
-                         WHEN image_url LIKE '/static/%' THEN 0
-                         WHEN lowest_price > 0 THEN 1
-                         ELSE 2
-                     END,
-                     view_count DESC, created_at DESC
-            LIMIT 25
-        """, (brand_name,)).fetchall()
-        image_url = ""
-        image_fallbacks = []
-        for representative in representatives:
-            enriched = enrich_products_with_images([dict(representative)])[0]
-            if enriched.get("image_url"):
-                image_url = enriched["image_url"]
-                image_fallbacks = enriched.get("image_fallbacks", [])
-                break
-        local_image = LOCAL_BRAND_IMAGES.get(brand_name)
-        if local_image:
-            image_url = local_image
-            image_fallbacks = []
-        brands.append({
-            "brand": brand_name, "count": count,
-            "image_url": image_url, "image_fallbacks": image_fallbacks,
-        })
+        brands.append({"brand":brand_name, "count":count})
     stats = conn.execute(f"""
         SELECT
             (SELECT COUNT(*) FROM products p WHERE {PRICED_PRODUCT_SQL}) AS products,
             (SELECT COUNT(DISTINCT retailer_id) FROM offers
              WHERE in_stock = 1 AND price > 0) AS retailers,
             (SELECT COUNT(*) FROM products p
-             WHERE {PRICED_PRODUCT_SQL} AND p.price_offer_count >= 2) AS multi_store_phones
+             WHERE {PRICED_PRODUCT_SQL} AND (SELECT COUNT(DISTINCT o.retailer_id) FROM offers o WHERE o.product_id=p.id AND o.price>0 AND o.in_stock=1 AND o.pta_status=p.price_pta_status AND o.pta_status IN ('approved','non_pta')) >= 2) AS multi_store_phones
     """).fetchone()
 
     conn.close()
@@ -393,8 +485,9 @@ def home():
 
     return render_template(
         "home.html",
-        trending=trending,
-        price_gaps=price_gaps,
+        trending=trending, featured=featured, picks=picks, focuses=focuses,
+        focus=focus, budget=budget, budgets=BUDGET_OPTIONS,
+        price_gaps=price_gaps, drops=drops, pairs=pairs,
         brands=brands,
         stats=stats,
         price_context=price_context,
@@ -923,6 +1016,49 @@ def brand_page(brand):
 # Search
 # ---------------------------------------------------------------------------
 
+def model_filter(query):
+    tokens = re.findall(r"[^_\W]+", query.lower())[:12]
+    if not tokens:
+        return "0", []
+    field = "lower(replace(replace(p.brand || ' ' || p.title,' ',''),'-',''))"
+    return " AND ".join([field + " LIKE ?"] * len(tokens)), ["%" + t + "%" for t in tokens]
+
+
+@app.get("/api/saved-phones")
+def saved_phones():
+    ids = [n for n in request.args.getlist("id",type=int)[:20] if 0<n<2**63]
+    if not ids:
+        return jsonify([])
+    marks = ",".join("?" for _ in ids)
+    rows = get_db_conn().execute(f"""
+        SELECT p.id,p.title,p.slug,o.pta_status,MIN(o.price) AS price
+        FROM products p JOIN offers o ON p.id=o.product_id
+        WHERE p.id IN ({marks}) AND o.in_stock=1 AND o.price>0
+          AND o.pta_status IN ('approved','non_pta')
+        GROUP BY p.id,o.pta_status
+    """,ids).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/compare")
+def choose_compare():
+    conn = get_db_conn()
+    items = conn.execute(f"""SELECT p.slug,p.title FROM products p
+        WHERE {PRICED_PRODUCT_SQL} ORDER BY p.view_count DESC,p.title""").fetchall()
+    selected = []
+    for key in ("first", "second"):
+        term = request.args.get(key,"").strip()
+        match = next((p for p in items if term in (p["slug"],p["title"])),None)
+        if not match and term:
+            match = next((p for p in items if term.lower() in p["title"].lower()),None)
+        selected.append(match["slug"] if match else "")
+    if all(selected) and selected[0]!=selected[1] and request.args.get("go")=="1":
+        a,b = sorted(selected)
+        return redirect(url_for("compare",slug_a=a,slug_b=b))
+    return render_template("choose_compare.html",items=items,selected=selected,
+                           invalid=request.args.get("go") == "1")
+
+
 @app.route("/search")
 def search():
     q = request.args.get("q", "").strip()
@@ -931,42 +1067,13 @@ def search():
 
     conn = get_db_conn()
 
-    # Multi-strategy search
-    conditions = []
-    params = []
-
-    # 1. Full phrase
-    like_q = f"%{q}%"
-    conditions.append('(p.title LIKE ? OR p.brand LIKE ? OR p.match_key LIKE ?)')
-    params.extend([like_q, like_q, like_q])
-
-    # 2. Squashed (s26 matches "galaxy s 26")
-    squashed = q.replace(" ", "").replace("-", "")
-    conditions.append('(REPLACE(REPLACE(p.title, " ", ""), "-", "") LIKE ? OR REPLACE(REPLACE(p.match_key, " ", ""), "-", "") LIKE ?)')
-    params.extend([f"%{squashed}%", f"%{squashed}%"])
-
-    # 3. Space-expanded (s26 → s 26)
-    expanded = re.sub(r'([a-zA-Z])(\d)', r'\1 \2', q)
-    if expanded != q:
-        like_exp = f"%{expanded}%"
-        conditions.append('(p.title LIKE ? OR p.match_key LIKE ?)')
-        params.extend([like_exp, like_exp])
-
-    # 4. Space-compressed (s 26 → s26)
-    compressed = q.replace(" ", "")
-    if len(compressed) >= 2 and compressed != squashed:
-        like_comp = f"%{compressed}%"
-        conditions.append('(p.title LIKE ? OR p.match_key LIKE ?)')
-        params.extend([like_comp, like_comp])
-
-    # 5. Individual words (for multi-word queries)
-    words = [w for w in q.split() if len(w) >= 2]
-    if len(words) > 1:
-        for w in words:
-            conditions.append('(p.title LIKE ? OR p.brand LIKE ?)')
-            params.extend([f"%{w}%", f"%{w}%"])
-
-    where_sql = " OR ".join(conditions)
+    if re.search(r"\b(?:under|below|budget|hazar|hazaar|lakhs?|lacs?)\b|\d\s*k\b", q, re.I):
+        needs = re.sub(r"(?<=\d)\s*haza{1,2}r\b", "k", q, flags=re.I)
+        return redirect(url_for("smart_finder", needs=needs, submitted=1))
+    pair = re.split(r"\s+(?:vs\.?|versus)\s+", q, maxsplit=1, flags=re.I)
+    if len(pair)==2:
+        return redirect(url_for("choose_compare", first=pair[0], second=pair[1]))
+    where_sql, params = model_filter(q)
 
     results = conn.execute(f"""
         SELECT DISTINCT p.id, p.title, p.brand, p.slug, p.image_url,
@@ -999,23 +1106,17 @@ def search_suggestions():
 
     conn = get_db_conn()
 
-    # Quick prefix + word search
-    like_q = f"%{q}%"
-    squashed = q.replace(" ", "").replace("-", "")
-
+    where_sql, params = model_filter(q)
     results = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url, p.lowest_price,
                p.price_pta_status, p.price_offer_count, p.storage
         FROM products p
-        WHERE {PRICED_PRODUCT_SQL} AND (
-            p.title LIKE ? OR p.brand LIKE ? OR p.match_key LIKE ?
-            OR REPLACE(REPLACE(p.title, " ", ""), "-", "") LIKE ?
-        )
+        WHERE {PRICED_PRODUCT_SQL} AND ({where_sql})
         ORDER BY
             CASE WHEN p.title LIKE ? THEN 0 ELSE 1 END,
             p.view_count DESC
         LIMIT 8
-    """, (like_q, like_q, like_q, f"%{squashed}%", f"{q}%")).fetchall()
+    """, params + [f"%{q}%"]).fetchall()
     results = enrich_products_with_images([dict(r) for r in results])
 
     conn.close()
@@ -1165,8 +1266,8 @@ def sitemap():
         entries.append((path, updated_at))
 
     for path in (
-        url_for("home"), url_for("smart_finder"), *CATALOGUE_PATHS.values(),
-        url_for("guides"), url_for("redmi_13_camera_review"),
+        url_for("home"), url_for("smart_finder"), url_for("choose_compare"),
+        *CATALOGUE_PATHS.values(), url_for("guides"), url_for("redmi_13_camera_review"),
         url_for("about"), url_for("contact"), url_for("privacy"),
     ):
         add_entry(path)
