@@ -5,9 +5,10 @@
 {% block og_image %}{{ absolute_url(url_for('static', filename='images/guides/redmi-13-rear.jpg')) }}{% endblock %}
 
 {% block content %}
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":self.title()|striptags,"image":[self.og_image()|striptags,absolute_url("/static/images/guides/redmi-13-camera.jpg")],"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
 <div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
   <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb">
-    <a href="{{ url_for('guides') }}" class="text-peengh-teal hover:underline">Buying guides</a>
+    <a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Picks reviews</a>
     <span class="mx-2" aria-hidden="true">/</span>
     <span>Camera phones</span>
   </nav>
@@ -17,7 +18,7 @@
       <header>
         <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">Peengh camera review</p>
         <h1 class="mt-4 font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">Redmi 13 4G review — The best camera phone under Rs 50,000 in Pakistan?</h1>
-        <p class="mt-5 text-lg leading-relaxed text-peengh-muted">The Redmi 13 4G topped Peengh’s camera search for PTA-approved phones under Rs 50,000. Its strongest case is daylight photography.</p>
+        <p class="mt-5 text-lg leading-relaxed text-peengh-muted">The Redmi 13 4G is our editorial pick for daylight photography under Rs 50,000. Check today’s price and PTA status before buying.</p>
       </header>
 
       <div class="mt-8 space-y-6 text-base leading-relaxed text-gray-700">
@@ -49,7 +50,7 @@
 
       <section class="mt-10">
         <h2 class="font-serif text-3xl font-medium text-peengh-navy">Find the Redmi 13 with Peengh Smart Finder</h2>
-        <p class="mt-4 text-base leading-relaxed text-gray-700">For a camera-first search, open Peengh Smart Finder and choose Rs 30,000–50,000 as your budget. Select Camera under What matters most?, choose PTA approved only, then click Find my phone. The Redmi 13 appeared first when we ran those filters. Tap the model to check the latest listing, or open the filtered results directly to compare today’s matches. <a href="{{ url_for('smart_finder') }}" class="text-peengh-teal font-semibold hover:underline">Open Smart Finder</a> / <a href="{{ url_for('smart_finder', find=1, needs='', budget=50000, priorities='camera', storage='', brand='any', use='everyday', pta='approved') }}" class="text-peengh-teal font-semibold hover:underline">Compare the best camera phones under Rs 50,000</a></p>
+        <p class="mt-4 text-base leading-relaxed text-gray-700">For a camera-first search, open Peengh Smart Finder and choose Rs 30,000–50,000 as your budget. Select Camera under What matters most?, choose PTA approved only, then click Find my phone. This review reflects our editorial pick. Today’s ranked matches can change with prices and availability. <a href="{{ url_for('smart_finder',find=1,budget=50000,priorities='camera',pta='approved') }}" class="text-peengh-teal font-semibold hover:underline">Open Smart Finder</a> / <a href="{{ url_for('smart_finder', find=1, needs='Camera under Rs 50,000', priorities='camera', use='everyday', pta='approved') }}" class="text-peengh-teal font-semibold hover:underline">Compare the best camera phones under Rs 50,000</a></p>
       </section>
 
       <section class="mt-10">

@@ -1,4 +1,4 @@
-{% if results %}
+{% if guided %}<a class="block px-4 py-3 text-sm font-semibold text-peengh-teal" href="{{ url_for('search',q=q) }}">Search for “{{ q }}” →</a>{% elif results %}
   {% for r in results %}
   <a href="/mobiles/{{ r.slug }}" class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition border-b border-gray-50 last:border-0">
     <div class="w-10 h-10 flex-shrink-0 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
@@ -8,7 +8,7 @@
       <div class="text-sm font-medium text-gray-800 truncate">{{ r.title }}</div>
       <div class="text-xs text-gray-500">
         {% if r.lowest_price %}From Rs {{ "{:,}".format(r.lowest_price) }} · {{ pta_label(r.price_pta_status) }}{% endif %}
-        {% if r.storage %}· {{ r.storage }}{% endif %}
+        {% if r.storage and r.exact_variant %}· {{ r.storage }}{% endif %}
       </div>
     </div>
   </a>

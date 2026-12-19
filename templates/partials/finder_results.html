@@ -6,7 +6,7 @@
     {% for phone in finder_products %}
     <article class="bg-white rounded-2xl border {% if loop.first %}border-peengh-teal/40 shadow-md{% else %}border-gray-100{% endif %} p-4 sm:p-5">
       <div class="flex flex-col sm:flex-row gap-4">
-        <a href="/mobiles/{{ phone.slug }}" class="w-full sm:w-36 flex-shrink-0 aspect-square bg-gray-50 rounded-xl overflow-hidden flex items-center justify-center">
+        <a href="/mobiles/{{ phone.slug }}?pta={{ phone.pta_status }}" class="w-full sm:w-36 flex-shrink-0 aspect-square bg-gray-50 rounded-xl overflow-hidden flex items-center justify-center">
           <img src="{{ phone.image_url or product_placeholder }}" alt="{{ phone.title }}" loading="lazy" class="w-full h-full object-contain" data-fallbacks="{{ phone.image_fallbacks|tojson|forceescape }}" data-placeholder="{{ product_placeholder }}" onerror="handleProductImageError(this)">
         </a>
         <div class="flex-1 min-w-0">
@@ -16,8 +16,8 @@
               {% if phone.pta_status == 'approved' %}PTA approved{% elif phone.pta_status == 'likely_approved' %}Likely PTA approved · estimated{% elif phone.pta_status == 'non_pta' %}Non-PTA{% else %}PTA status unknown{% endif %}
             </span>
           </div>
-          <h3 class="text-lg font-bold text-peengh-navy"><a href="/mobiles/{{ phone.slug }}" class="hover:text-peengh-teal">{{ phone.title }}</a></h3>
-          <p class="text-2xl font-extrabold text-peengh-teal mt-1">Rs {{ "{:,}".format(phone.price) }}</p>
+          <h3 class="text-lg font-bold text-peengh-navy"><a href="/mobiles/{{ phone.slug }}?pta={{ phone.pta_status }}" class="hover:text-peengh-teal">{{ phone.title }}</a></h3>
+          <p class="text-2xl font-extrabold text-peengh-teal mt-1">{{ "From " if not phone.verified else "" }}Rs {{ "{:,}".format(phone.price) }}</p>
           <h4 class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-2">Why it fits</h4>
           <ul class="space-y-1.5 text-sm text-gray-600">
             {% for reason in phone.reasons %}
@@ -30,9 +30,9 @@
           </div>
           {% endif %}
           <div class="flex flex-wrap gap-2 mt-4">
-            <a href="/mobiles/{{ phone.slug }}" class="inline-flex items-center justify-center bg-peengh-navy text-white text-sm font-semibold px-4 py-2.5 rounded-lg tap-target hover:bg-peengh-amber transition">View store prices</a>
+            <a href="/mobiles/{{ phone.slug }}?pta={{ phone.pta_status }}" class="inline-flex items-center justify-center bg-peengh-navy text-white text-sm font-semibold px-4 py-2.5 rounded-lg tap-target hover:bg-peengh-amber transition">View store prices</a>
             {% if phone.compare_url %}
-            <a href="{{ phone.compare_url }}" class="inline-flex items-center justify-center border border-gray-200 text-peengh-navy text-sm font-semibold px-4 py-2.5 rounded-lg tap-target hover:border-peengh-teal transition">Compare with #1</a>
+            <a href="{{ phone.compare_url }}" class="inline-flex items-center justify-center border border-gray-200 text-peengh-navy text-sm font-semibold px-4 py-2.5 rounded-lg tap-target hover:border-peengh-teal transition">{{ phone.compare_label|default("Compare with #1") }}</a>
             {% endif %}
           </div>
         </div>

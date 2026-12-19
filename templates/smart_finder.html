@@ -27,7 +27,7 @@
     </section>
 
     <section class="p-5 sm:p-7 border-b border-gray-100">
-      <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">1.</span>What's your budget?</h2>
+      <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">1.</span> What's your budget?</h2>
       <p class="text-sm text-gray-500 mb-4">We will only show phones within your selected price range.</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
         {% for value, label in budget_options %}
@@ -40,7 +40,7 @@
     </section>
 
     <section class="p-5 sm:p-7 border-b border-gray-100">
-      <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">2.</span>What matters most?</h2>
+      <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">2.</span> What matters most?</h2>
       <p class="text-sm text-gray-500 mb-4">Choose one or more priorities.</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
         {% for value, label in priority_options.items() %}
@@ -53,7 +53,7 @@
     </section>
 
     <section class="p-5 sm:p-7 border-b border-gray-100">
-      <h2 class="text-lg font-bold text-peengh-navy mb-4"><span class="text-peengh-teal mr-2">3.</span>Storage, brand, and everyday use</h2>
+      <h2 class="text-lg font-bold text-peengh-navy mb-4"><span class="text-peengh-teal mr-2">3.</span> Storage, brand and everyday use</h2>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <label class="text-sm font-semibold text-gray-700">Minimum storage
           <select name="storage" class="mt-2 w-full bg-white border border-gray-200 rounded-xl px-3 py-3 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-peengh-teal">
@@ -75,10 +75,10 @@
     </section>
 
     <section class="p-5 sm:p-7 border-b border-gray-100">
-      <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">4.</span>PTA preference</h2>
+      <h2 class="text-lg font-bold text-peengh-navy mb-1"><span class="text-peengh-teal mr-2">4.</span> PTA preference</h2>
       <p class="text-sm text-gray-500 mb-4">Non-PTA prices do not include registration tax, so they are never presented as PTA-approved totals.</p>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {% for value, label, description in [('approved', 'PTA approved only', 'Compare approved listings'), ('non_pta', 'Non-PTA only', 'Show non-PTA listings only'), ('any', 'Non-PTA acceptable', 'Show the cheapest eligible offer'), ('both', 'Show status groups separately', 'Separate approved, estimated, non-PTA and unknown listings')] %}
+        {% for value, label, description in [('approved', 'PTA approved only', 'Compare approved listings'), ('non_pta', 'Non-PTA only', 'Show non-PTA listings only'), ('any', 'Non-PTA acceptable', 'Show the cheapest eligible offer'), ('unknown','PTA unspecified','Only listings without a status'), ('likely_approved','Estimated approval','Not independently verified'), ('both', 'Show status groups separately', 'Separate approved, estimated, non-PTA and unknown listings')] %}
         <label class="cursor-pointer">
           <input type="radio" name="pta" value="{{ value }}" class="peer sr-only" {% if preferences.pta == value %}checked{% endif %}>
           <span class="block h-full px-4 py-3 rounded-xl border border-gray-200 peer-checked:border-peengh-teal peer-checked:bg-peengh-teal/10 transition">
@@ -94,6 +94,25 @@
       <button type="submit" class="w-full bg-peengh-navy text-white rounded-xl px-6 py-4 text-base font-bold hover:bg-peengh-teal transition tap-target">Find my phone <span aria-hidden="true">→</span></button>
     </div>
   </form>
+  <script>
+    // Explicit controls win. Ignore untouched form defaults when parsing buyer text.
+    const needs=document.getElementById('needs');
+    const controls=['pta','brand','use','budget','storage','priorities'];
+    const changed=new Set();
+    // Fresh prose supersedes prior form state. Edits made afterwards win.
+    needs.addEventListener('input',()=>changed.clear());
+    needs.form.addEventListener('change',e=>{
+      if(controls.includes(e.target.name)) changed.add(e.target.name);
+    });
+    needs.form.addEventListener('formdata',e=>{
+      if(!needs.value.trim()) return;
+      const previous=new URLSearchParams(location.search);
+      for(const key of controls){
+        if(changed.has(key)) continue;
+        if(needs.value!==needs.defaultValue || !previous.has(key)) e.formData.delete(key);
+      }
+    });
+  </script>
 
   {% if preferences.submitted %}
   <div id="results" class="mt-8">

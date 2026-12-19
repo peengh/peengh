@@ -79,7 +79,8 @@ def _scrape_via_pagination(category, limit):
     """Fetch paginated category pages and parse product cards."""
     results = []
     page = 1
-    while len(results) < limit:
+    seen = set()
+    while limit is None or len(results) < limit:
         url = f"{BASE_URL}/{category}?p={page}"
         try:
             resp = rate_limited_request(url, "shophive", min_delay=3.0, max_delay=6.0, retries=1)
@@ -87,13 +88,13 @@ def _scrape_via_pagination(category, limit):
                 break
             soup = BeautifulSoup(resp.text, "html.parser")
             page_results = _parse_category_page(soup)
+            page_results = [item for item in page_results if item["url"] not in seen]
+            seen.update(item["url"] for item in page_results)
             if not page_results:
                 break
             results.extend(page_results)
             print(f"  [Shophive] Page {page}: {len(page_results)} products (total: {len(results)})")
             page += 1
-            if page > 10:
-                break
         except Exception as e:
             print(f"  [Shophive] Page {page} error: {e}")
             break
@@ -205,7 +206,7 @@ def _scrape_via_sitemap(limit):
         return []
 
     results = []
-    total = min(len(urls), limit)
+    total = min(len(urls), limit) if limit else len(urls)
     for i, url in enumerate(urls[:limit], 1):
         if i % 20 == 0 or i == total:
             print(f"  [Shophive] ... {i}/{total} done, {len(results)} products")

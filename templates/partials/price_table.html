@@ -1,6 +1,6 @@
 {% if offers %}
 {% set primary_pta_status = product.price_pta_status if product is defined else price_pta_status %}
-<p class="text-xs text-gray-500 mb-4">The main price, savings, and LOWEST badge use {{ pta_label(primary_pta_status).lower() }} listings only. Other PTA categories remain separately labelled.</p>
+<p class="text-xs text-gray-500 mb-4">The main price, savings, and LOWEST badge use {{ pta_label(primary_pta_status) }} listings only. PTA status reflects retailer claims. Confirm the variant and IMEI. Non-PTA prices exclude registration costs.</p>
 <!-- Desktop Table -->
 <div class="hidden sm:block overflow-x-auto">
   <table class="w-full text-sm">
@@ -18,10 +18,10 @@
       <tr class="border-b border-gray-50 {% if o.is_lowest %}bg-peengh-teal/5{% endif %}">
         <td class="py-3 px-3">
           <div class="flex items-center gap-2">
-            <span class="font-semibold text-gray-800">{{ o.retailer_name }}</span>
+            <span class="font-semibold text-gray-800">{{ o.retailer_name }}{% if o.selection %}<small class="block">{{ o.selection }}</small>{% endif %}{% if o.evidence!="exact" %} · Check variant{% endif %}</span>
 
             {% if o.is_lowest %}
-            <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">LOWEST</span>
+            <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">{{ "LOWEST" if o.evidence=="exact" else "FROM" }}</span>
             {% endif %}
           </div>
         </td>
@@ -72,10 +72,10 @@
   <div class="border border-gray-100 rounded-xl p-3 {% if o.is_lowest %}bg-peengh-teal/5 border-peengh-teal/20{% else %}bg-white{% endif %}">
     <div class="flex items-center justify-between mb-2">
       <div class="flex items-center gap-2">
-        <span class="font-semibold text-sm text-gray-800">{{ o.retailer_name }}</span>
+        <span class="font-semibold text-sm text-gray-800">{{ o.retailer_name }}{% if o.selection %}<small class="block">{{ o.selection }}</small>{% endif %}{% if o.evidence!="exact" %} · Check variant{% endif %}</span>
 
         {% if o.is_lowest %}
-        <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">LOWEST</span>
+        <span class="px-1.5 py-0.5 bg-peengh-teal text-white text-[10px] font-bold rounded">{{ "LOWEST" if o.evidence=="exact" else "FROM" }}</span>
         {% endif %}
       </div>
       {% if o.in_stock %}

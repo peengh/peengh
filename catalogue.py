@@ -118,7 +118,8 @@ def classify_warranty(title):
 
 
 def classify_condition(title):
-    lowered = (title or "").lower()
+    # "New 17" is a model line. It says nothing about the handset's condition.
+    lowered = re.sub(r"\bvgo\s*tel\s+new(?=\s+\d)", "vgotel", (title or "").lower())
     if re.search(r"\b(refurbished|refurb|renewed)\b", lowered):
         return "refurbished"
     if re.search(r"\b(used|pre[- ]owned)\b", lowered):
@@ -143,6 +144,7 @@ def _strip_brand_prefix(title, brand):
 
 def _clean_model_text(title, brand):
     text = _strip_brand_prefix(title, brand)
+    text = re.sub(r"\b(?:[1-9]|1[0-9]|2[0-4])\s*(?:GB)?\s*[/+]\s*(?:32|64|128|256|512|1024|2048)\s*(?:GB)?\b"," ",text,flags=re.I)
     text = re.sub(r"\d+\s*(GB|TB)\s*RAM", " ", text, flags=re.I)
     text = re.sub(r"\d+\s*(GB|TB)", " ", text, flags=re.I)
     text = re.sub(r"\([^)]*\)", " ", text)
@@ -269,8 +271,10 @@ def sync_catalogue_master(conn):
                 "UPDATE models SET device_category = ?, updated_at = ? WHERE id = ?",
                 (category, now, model_id),
             )
-        title = canonical_product_title(model_name, product["ram"], product["storage"])
-        variant_key = model_key(title, brand, product["storage"])
+        # Detail-created titles also identify the network. Family names can omit it.
+        title = (product["title"] if (product["match_key"] or "").startswith("V3:detail:")
+                 else canonical_product_title(model_name, product["ram"], product["storage"]))
+        variant_key = product["match_key"] if (product["match_key"] or "").startswith(("V2:","V3:")) else model_key(title, brand, product["storage"])
         conn.execute("""
             UPDATE products
             SET title = ?, brand = ?, match_key = ?, model_id = ?, device_category = ?

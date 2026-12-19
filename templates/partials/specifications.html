@@ -14,7 +14,7 @@
     {% for key, label in [
       ('display', 'Display'), ('chipset', 'Chipset'), ('ram', 'RAM'),
       ('storage', 'Storage'), ('camera', 'Camera'), ('battery', 'Battery'),
-      ('charging', 'Charging')
+      ('charging', 'Charging'), ('extended_ram','Extended RAM'), ('memory_note','Memory details'), ('gpu','GPU'), ('os','Operating system'), ('network','Network')
     ] %}
     {% if specifications.get(key) %}
     <div class="py-2.5 border-b border-gray-50">

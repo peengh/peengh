@@ -3,6 +3,8 @@ Mega.pk scraper — uses paginated category pages for speed.
 Falls back to sitemap + product pages if category pages fail.
 """
 import re
+from urllib.parse import urljoin, urlsplit
+from itertools import count
 from bs4 import BeautifulSoup
 from .utils import rate_limited_request, parse_storage, parse_ram, parse_price
 from image_resolver import save_scraped_image
@@ -14,7 +16,7 @@ def check_price(product_url):
     try:
         resp = rate_limited_request(product_url, "mega", min_delay=2.0, max_delay=4.0)
         soup = BeautifulSoup(resp.text, "html.parser")
-        title_tag = soup.find("h1")
+        title_tag = soup.select_one("h2.product-title") or soup.find("h1")
         title = title_tag.get_text(strip=True) if title_tag else ""
         price = None
         meta_price = soup.find("meta", property="product:price:amount")
@@ -34,7 +36,15 @@ def check_price(product_url):
                             break
                         except ValueError:
                             pass
-        in_stock = not bool(soup.find(text=re.compile(r'out of stock|sold out', re.I)))
+        stock = soup.select_one(".stock-detail")
+        if not stock:
+            return {"error":"Stock unconfirmed", "url":product_url}
+        in_stock = bool(re.match(r"Stock Info:\s*Available(?:\s+Warranty:|$)",stock.get_text(" ",strip=True),re.I))
+        if in_stock and soup.select_one("h2.product-title"):
+            from .detail_quotes import meta_price, amount
+            price = meta_price(soup)
+            if amount(soup.select_one(".desc-price[content]")["content"]) != price:
+                return {"error":"Conflicting prices", "url":product_url}
         image_url = ""
         img_el = soup.select_one(".product-image img, .main-image img, .zoom-image img, #zoom1 img")
         if img_el:
@@ -77,22 +87,40 @@ def scrape_category(category="mobiles"):
 def _scrape_paginated():
     """Scrape Mega.pk mobile category pages (paginated)."""
     all_results = []
+    brands = set()
     for cat_slug in ("mobiles", "mobiles-trend"):
-        for page in range(1, 6):
+        seen = set()
+        for page in count(1):
             path = f"/{cat_slug}/" if page == 1 else f"/{cat_slug}/{page}/"
             url = BASE_URL + path
             print(f"  [Mega] Fetching {cat_slug} page {page}: {url}")
             try:
                 resp = rate_limited_request(url, "mega", min_delay=2.0, max_delay=4.0)
-                products = _extract_products_from_soup(BeautifulSoup(resp.text, "html.parser"))
+                soup = BeautifulSoup(resp.text, "html.parser")
+                if page == 1 and cat_slug == "mobiles":
+                    brands.update(urlsplit(a["href"]).path for a in soup.select("a[href]")
+                                  if re.fullmatch(r"/mobiles-[a-zA-Z0-9_-]+/",urlsplit(a["href"]).path))
+                products = _extract_products_from_soup(soup)
             except Exception as exc:
                 print(f"  [Mega] Page {page} error: {exc}")
                 break
-            if not products:
+            urls = {item["url"] for item in products}
+            if not urls - seen:
                 break
+            seen.update(urls)
             print(f"  [Mega] Page {page}: {len(products)} products")
             all_results.extend(products)
 
+    for path in sorted(brands - {"/mobiles-trend/"}):
+        url = BASE_URL + path
+        visited = set()
+        while url and url not in visited and url.startswith(BASE_URL + path):
+            visited.add(url)
+            resp = rate_limited_request(url, "mega", min_delay=2.0, max_delay=4.0)
+            soup = BeautifulSoup(resp.text, "html.parser")
+            all_results.extend(_extract_products_from_soup(soup))
+            nxt = next((a["href"] for a in soup.select(".pagination a[href]") if a.get_text(strip=True) == "»"), None)
+            url = urljoin(url,nxt) if nxt and "#" not in nxt else None
     unique = {}
     for product in all_results:
         if product.get("url"):

@@ -1,6 +1,7 @@
 """AlfaMall scraper using product data embedded in its Next.js pages."""
 import json
 import re
+from itertools import count
 from urllib.parse import quote, unquote, urlsplit
 
 from bs4 import BeautifulSoup
@@ -68,7 +69,10 @@ def _clean_title(raw_title):
     title = re.sub(r"\bROM\b", " ", title, flags=re.I)
     title = re.sub(r"[()|_]", " ", title)
     title = re.sub(r"\s+", " ", title).strip(" -")
-    if re.search(r"\bPTA\s+APPROVED\b", raw_title, re.I) and not re.search(r"\bPTA\s+APPROVED\b", title, re.I):
+    from retailer_claims import explicit_status
+    if explicit_status(raw_title)=="non_pta" and explicit_status(title)!="non_pta":
+        title += " Non-PTA"
+    elif explicit_status(raw_title)=="approved" and explicit_status(title)=="unknown":
         title += " PTA Approved"
     if (
         re.search(r"official\s+(?:brand\s+)?warranty|official\s+product.*year", raw_title, re.I)
@@ -98,7 +102,8 @@ def _extract_products(soup):
             if not all(key in record for key in ("title", "handle", "images", "sold_out")):
                 continue
             raw_title = str(record["title"])
-            if NON_PHONES.search(raw_title):
+            if (NON_PHONES.search(raw_title) or record.get("is_bnpl") or record.get("pre_order")
+                    or re.search(r"instal+ments?|monthly|down payment|pay later|markup", raw_title+" "+str(record["handle"]), re.I)):
                 continue
             if "variant_detail" in record:
                 variants = [record]
@@ -117,6 +122,15 @@ def _extract_products(soup):
             )
             price = parse_price(variant.get("discounted_price"))
             if not price:
+                continue
+            # A minimum across unnamed options cannot substantiate one SKU.
+            # Retain colour duplicates only if all options state the same memory.
+            from integrity import memory
+            if len(variant_details)>1:
+                sizes={memory(str(v.get("title") or v.get("name") or "")) for v in variant_details}
+                if sizes!={memory(raw_title)} or (None,None) in sizes:
+                    continue
+            if re.search(r"\b(?:deposit|per month|monthly only|down payment|instal+ments? only|exchange only|buy now pay later)\b",raw_title,re.I):
                 continue
             title = _clean_title(raw_title)
             handle = str(record["handle"]).strip("/")
@@ -149,17 +163,29 @@ def _extract_products(soup):
 
 def scrape_category(limit=250):
     products = {}
-    for page in range(1, 31):
+    seen = set()
+    empty = 0
+    for page in count(1):
         url = CATEGORY_URL if page == 1 else f"{CATEGORY_URL}?page={page}"
         response = _request(url)
-        page_products = _extract_products(BeautifulSoup(response.text, "html.parser"))
+        soup = BeautifulSoup(response.text, "html.parser")
+        # Pages containing only financing or unavailable stock can precede cash offers.
+        handles = {item["handle"] for root in _records(soup).values() for item in _walk(root)
+                   if all(k in item for k in ("handle","title","images","sold_out"))}
+        if not handles - seen:
+            # The marketplace sometimes returns empty intermediate pages.
+            empty += 1
+            if empty >= 5:
+                break
+            continue
+        empty = 0
+        seen.update(handles)
+        page_products = _extract_products(soup)
         new_products = [product for product in page_products if product["url"] not in products]
         for product in new_products:
             products[product["url"]] = product
         print(f"  [AlfaMall] Page {page}: {len(new_products)} products")
-        if not page_products or not new_products:
-            break
-        if len(products) >= limit:
+        if limit is not None and len(products) >= limit:
             break
     if not products:
         raise RuntimeError("AlfaMall returned no priced products")

@@ -4,6 +4,7 @@ Primary: Shopify collection HTML pages (parse product cards).
 Fallback: Shopify JSON API, then sitemap + product pages.
 """
 import json
+from urllib.parse import urljoin
 import re
 from bs4 import BeautifulSoup
 from .utils import rate_limited_request, parse_storage, parse_ram, parse_price
@@ -58,7 +59,12 @@ def scrape_category(category="smart-phones", limit=150):
 
     # Strategy 1: Parse collection HTML pages
     print(f"  [TeleX] Strategy 1: Collection HTML pages...")
-    results = _scrape_via_collection_html(category, limit)
+    categories = (category, "pta-approved-mobiles", "feature-phones") if category == "smart-phones" else (category,)
+    cards = {}
+    for name in categories:
+        for item in _scrape_via_collection_html(name, limit):
+            cards.setdefault(item["url"], item)
+    results = list(cards.values())[:limit]
     if results:
         print(f"  [TeleX] Collection HTML succeeded: {len(results)} products")
         return results
@@ -66,7 +72,7 @@ def scrape_category(category="smart-phones", limit=150):
 
     # Strategy 2: Shopify JSON API
     print(f"  [TeleX] Strategy 2: Shopify JSON API...")
-    results = _scrape_via_json(category, limit)
+    results = _scrape_via_json(category, limit or 250)
     if results:
         print(f"  [TeleX] JSON API succeeded: {len(results)} products")
         return results
@@ -87,7 +93,8 @@ def _scrape_via_collection_html(category, limit):
     """Fetch Shopify collection pages and parse product cards."""
     results = []
     page = 1
-    while len(results) < limit:
+    seen = set()
+    while limit is None or len(results) < limit:
         # Try paginated collection URL
         url = f"{BASE_URL}/collections/{category}?page={page}"
         try:
@@ -95,12 +102,14 @@ def _scrape_via_collection_html(category, limit):
             if resp.status_code != 200:
                 break
             page_results = _parse_collection_page(resp.text)
+            page_results = [item for item in page_results if item["url"] not in seen]
+            seen.update(item["url"] for item in page_results)
             if not page_results:
                 break
             results.extend(page_results)
             print(f"  [TeleX] Page {page}: {len(page_results)} products (total: {len(results)})")
             page += 1
-            if page > 10:
+            if not BeautifulSoup(resp.text,"html.parser").select_one("link[rel=next][href]"):
                 break
         except Exception as e:
             print(f"  [TeleX] Collection page {page} error: {e}")
@@ -113,6 +122,26 @@ def _parse_collection_page(html):
     """Extract products from a Shopify collection page HTML."""
     results = []
     soup = BeautifulSoup(html, "html.parser")
+
+    # Product grids precede theme JSON, which also contains unrelated suggestions.
+    cards = soup.select("main article.nc-card")
+    if cards:
+        for card in cards:
+            link = card.select_one(".nc-card__link[href]")
+            price = card.select_one(".nc-price")
+            if not link or not price:
+                continue
+            url = urljoin(BASE_URL, link["href"]).split("?")[0]
+            title = link.get_text(" ",strip=True)
+            value = re.search(r"[0-9][0-9,]{2,}",price.get_text(strip=True))
+            if not value or not url.startswith(BASE_URL + "/products/") or not title or re.search(r"\b(ipad|tablet|tab)\b", title, re.I):
+                continue
+            image = card.select_one("img[src]")
+            results.append(dict(title=title, price=int(value[0].replace(",","")), url=url,
+                image=urljoin(BASE_URL,image["src"]) if image else "",
+                ram=parse_ram(title), storage=parse_storage(title),
+                in_stock=not card.select_one(".nc-card__sold-out") and "sold out" not in card.get_text(" ",strip=True).lower()))
+        return results
 
     # Method 1: Look for JSON product data in script tags
     for script in soup.find_all("script", {"type": "application/json"}):
@@ -302,11 +331,9 @@ def _scrape_via_json(category, limit):
 
 def _parse_json_products(products):
     results = []
-    for p in products:
-        variants = p.get("variants", [])
-        if not variants:
+    for p,variant in ((p,v) for p in products for v in (p.get("variants") or [])):
+        if len(p["variants"])>1 and not variant.get("id"):
             continue
-        variant = variants[0]
         try:
             price = int(float(variant.get("price", 0)))
         except (ValueError, TypeError):
@@ -317,6 +344,10 @@ def _parse_json_products(products):
         title = p.get("title", "")
         handle = p.get("handle", "")
         product_url = f"{BASE_URL}/products/{handle}"
+        if variant.get("id"):
+            product_url+=f"?variant={variant['id']}"
+        if variant.get("title") and variant["title"]!="Default Title":
+            title+=" "+variant["title"]
         image = ""
         images = p.get("images", [])
         if images:
@@ -372,7 +403,7 @@ def _scrape_via_sitemap(limit):
     print(f"  [TeleX] Mobile URLs: {len(mobile_urls)}")
 
     results = []
-    total = min(len(mobile_urls), limit)
+    total = min(len(mobile_urls), limit) if limit else len(mobile_urls)
     print(f"  [TeleX] Fetching {total} product pages...")
     for i, url in enumerate(mobile_urls[:limit], 1):
         if i % 20 == 0 or i == total:

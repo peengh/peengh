@@ -13,7 +13,7 @@
 
   <h1 class="text-xl sm:text-2xl font-bold text-peengh-navy mb-2">Side-by-Side Comparison</h1>
   {% if comparison_status %}
-  <p class="text-sm text-gray-500 mb-6">Prices below use only {{ pta_label(comparison_status).lower() }} listings for both phones.</p>
+  <p class="text-sm text-gray-500 mb-6">Prices below use only {{ pta_label(comparison_status) }} listings for both phones.</p>
   {% else %}
   <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-4 mb-6 text-sm">These phones have no current offers in a shared PTA category, so no cross-category price comparison is shown. You can still compare their specifications.</div>
   {% endif %}
@@ -29,15 +29,15 @@
       <p class="text-sm text-gray-500 mb-3">{{ p.brand }}</p>
 
       <div class="bg-peengh-teal/10 rounded-xl p-3 mb-4">
-        <p class="text-xs text-gray-500">{% if comparison_status %}Lowest {{ pta_label(comparison_status).lower() }} price{% else %}Price comparison unavailable{% endif %}</p>
-        <p class="text-xl font-extrabold text-peengh-teal">Rs {{ "{:,}".format(p.lowest_price) if p.lowest_price else "N/A" }}</p>
+        <p class="text-xs text-gray-500">{% if comparison_status %}{{ pta_label(comparison_status) }} · {{ "Lowest price" if p.exact_variant else "Starting price · confirm variant" }}{% else %}Price comparison unavailable{% endif %}</p>
+        <p class="text-xl font-extrabold text-peengh-teal">{{ "Rs {:,}".format(p.lowest_price) if p.lowest_price else "Unavailable" }}</p>
       </div>
 
       <!-- Specs table -->
       <div class="space-y-2 text-sm">
         <div class="flex justify-between py-1.5 border-b border-gray-50">
           <span class="text-gray-500">RAM</span>
-          <span class="font-medium">{{ p.ram or "—" }}</span>
+          <span class="font-medium">{{ p.ram or "Not specified" }}{% if p.extended_ram %} + {{ p.extended_ram }} extended{% endif %}</span>
         </div>
         <div class="flex justify-between py-1.5 border-b border-gray-50">
           <span class="text-gray-500">Storage</span>
@@ -55,6 +55,9 @@
           <span class="text-gray-500">Camera</span>
           <span class="font-medium">{{ p.camera or "—" }}</span>
         </div>
+        {% for key,label in [('chipset','Processor'),('gpu','GPU'),('charging','Charging'),('os','Operating system'),('network','Network')] %}
+        {% if p.get(key) %}<div class="flex justify-between py-1.5 border-b border-gray-50"><span class="text-gray-500">{{ label }}</span><span class="font-medium">{{ p[key] }}</span></div>{% endif %}
+        {% endfor %}
       </div>
 
       <!-- Store prices -->
@@ -72,7 +75,7 @@
         {% endfor %}
       </div>
 
-      <a href="/mobiles/{{ p.slug }}" class="block mt-4 text-center bg-peengh-navy text-white py-2.5 rounded-xl text-sm font-semibold tap-target hover:bg-peengh-amber transition">
+      <a href="/mobiles/{{ p.slug }}{% if comparison_status %}?pta={{ comparison_status }}{% endif %}" class="block mt-4 text-center bg-peengh-navy text-white py-2.5 rounded-xl text-sm font-semibold tap-target hover:bg-peengh-amber transition">
         View Details
       </a>
     </div>

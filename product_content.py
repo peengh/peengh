@@ -141,9 +141,11 @@ def build_product_faqs(product, specifications, offers, history):
             "Peengh has not matched {} to a current in-stock retailer offer, so no store "
             "can be identified as the cheapest right now. Check again after a catalogue update."
         ).format(title)
+    if current_offers and product.get("exact_variant") is False:
+        answer += " This is a starting price. Confirm RAM, storage and condition with the store."
     faqs.append({"question": "Where is {} cheapest right now?".format(title), "answer": answer})
 
-    approved = [offer for offer in all_current_offers if offer.get("pta_status") == "approved"]
+    approved = summarize_offers(all_current_offers,"approved")["offers"]
     non_pta = [offer for offer in all_current_offers if offer.get("pta_status") == "non_pta"]
     unknown = [offer for offer in all_current_offers if (offer.get("pta_status") or "unknown") == "unknown"]
     if approved:
@@ -155,7 +157,7 @@ def build_product_faqs(product, specifications, offers, history):
                 _format_price(approved_low), _retailer_names(cheapest_approved)
             )
         ]
-        if approved_high > approved_low:
+        if approved_high > approved_low and all(item.get("evidence")=="exact" for item in approved):
             sentences.append("PTA-approved offers currently range up to {}.".format(
                 _format_price(approved_high)
             ))

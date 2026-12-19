@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Peengh Picks Reviews — Mobile Phones in Pakistan{% endblock %}
+{% block meta_desc %}Read Peengh’s mobile phone reviews and evidence-led comparisons of cameras, battery life and everyday value in Pakistan.{% endblock %}
+
+{% block content %}
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <header class="max-w-3xl mb-10">
+    <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber mb-4">Peengh Picks reviews</p>
+    <h1 class="font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">Research for a more considered choice.</h1>
+    <p class="mt-5 text-base sm:text-lg text-peengh-muted leading-relaxed">Published tests, manufacturer specifications and practical compromises—kept separate from live retailer prices.</p>
+  </header>
+
+  <div class="grid md:grid-cols-2 gap-5">
+    {% for review in reviews %}
+    <a href="{{ url_for('review', slug=review.slug) }}" class="group overflow-hidden bg-peengh-card border border-peengh-line rounded-3xl hover:border-peengh-amber transition">
+      {% if review.image %}
+      <img src="{{ url_for('static', filename=review.image) }}" alt="{{ review.image_alt }}" class="w-full h-52 object-cover" loading="lazy">
+      {% endif %}
+      <span class="block p-6 sm:p-8">
+        <span class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">{{ review.eyebrow }}</span>
+        <span class="block mt-3 font-serif text-3xl font-medium leading-tight text-peengh-navy">{{ review.card_title }}</span>
+        <span class="block mt-3 text-peengh-muted leading-relaxed">{{ review.excerpt }}</span>
+        <span class="inline-block mt-5 text-peengh-teal font-semibold group-hover:underline">Read the review →</span>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

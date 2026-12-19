@@ -15,6 +15,8 @@ DEFAULT_FIELDS = {
     "image": ("image", "image_url", "image_link"),
     "storage": ("storage", "storage_variant"),
     "ram": ("ram", "memory"),
+    "pta_status": ("pta_status", "pta_approved", "pta"),
+    **{k:(k,) for k in ("model_number","gtin","network","sim","region","colour","original_price","condition")},
     "in_stock": ("in_stock", "availability", "stock"),
 }
 
@@ -104,7 +106,7 @@ def _normalize_record(record, custom_fields):
     availability = _value(record, fields["in_stock"])
     if isinstance(availability, str):
         result["in_stock"] = availability.strip().lower() not in {
-            "0", "false", "no", "out", "out of stock", "out_of_stock", "unavailable",
+            "0", "false", "no", "out", "sold out", "sold_out", "outofstock", "preorder", "discontinued", "out of stock", "out_of_stock", "unavailable",
         }
     elif availability not in ("", None):
         result["in_stock"] = bool(availability)

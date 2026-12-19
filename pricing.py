@@ -34,10 +34,17 @@ def summarize_offers(offers, status=None):
     else:
         status = normalize_pta_status(status)
     selected = available_offers(available, status)
+    by_store = {}
+    for i,offer in enumerate(selected):
+        key=offer.get("retailer_id",i)
+        if key not in by_store or offer["price"]<by_store[key]["price"]:
+            by_store[key]=offer
+    selected=sorted(by_store.values(),key=lambda o:o["price"])
     prices = [offer["price"] for offer in selected]
+    comparable=all(o.get("evidence")=="exact" for o in selected)
     return {
         "lowest_price": min(prices) if prices else 0,
-        "highest_price": max(prices) if prices else 0,
+        "highest_price": (max(prices) if comparable else min(prices)) if prices else 0,
         "price_pta_status": status,
         "price_offer_count": len(selected),
         "offers": selected,
@@ -98,24 +105,16 @@ def infer_likely_pta_status(conn, product_id):
         "UPDATE offers SET pta_status = 'unknown' WHERE id = ?",
         [(offer_id,) for offer_id in reverted_ids],
     )
-    changed_ids = inferred_ids + reverted_ids
-    if changed_ids:
-        placeholders = ",".join("?" for _ in changed_ids)
-        conn.execute(f"""
-            UPDATE price_history SET pta_status = (
-                SELECT o.pta_status FROM offers o WHERE o.id = price_history.offer_id
-            )
-            WHERE date = date('now') AND offer_id IN ({placeholders})
-        """, changed_ids)
-    return len(changed_ids)
+    return len(inferred_ids) + len(reverted_ids)
 
 
-def refresh_product_price_summary(conn, product_id):
-    infer_likely_pta_status(conn, product_id)
+def refresh_product_price_summary(conn, product_id, *, infer=True):
+    if infer:
+        infer_likely_pta_status(conn, product_id)
     rows = conn.execute("""
         SELECT COALESCE(NULLIF(pta_status, ''), 'unknown') AS pta_status,
                MIN(price) AS lowest_price, MAX(price) AS highest_price,
-               COUNT(*) AS price_offer_count
+               COUNT(DISTINCT retailer_id) AS price_offer_count
         FROM offers
         WHERE product_id = ? AND in_stock = 1 AND price > 0
         GROUP BY COALESCE(NULLIF(pta_status, ''), 'unknown')

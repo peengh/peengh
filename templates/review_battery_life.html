@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ review.title }}{% endblock %}
+{% block meta_desc %}{{ review.description }}{% endblock %}
+{% block og_type %}article{% endblock %}
+
+{% block content %}
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":review.title,"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb">
+    <a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Picks reviews</a>
+    <span class="mx-2" aria-hidden="true">/</span>
+    <span>Battery life</span>
+  </nav>
+
+  <div class="grid lg:grid-cols-[minmax(0,1fr)_280px] gap-8 items-start">
+    <article class="bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-10 overflow-hidden">
+      <header>
+        <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">Peengh battery comparison</p>
+        <h1 class="mt-4 font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">Redmi 15C 4G vs Sego Epic vs Dcode Cygnal Ultra: Which lasts longest?</h1>
+        <p class="mt-5 text-lg leading-relaxed text-peengh-muted">The biggest battery does not automatically mean the longest runtime. Here is what independent tests establish—and what they do not.</p>
+      </header>
+
+      <div class="mt-8 space-y-6 text-base leading-relaxed text-gray-700">
+        <p><strong>The Redmi 15C 4G is our pick if you want to see battery test results before you buy.</strong> It lasted 20 hours and 57 minutes in <a href="https://www.notebookcheck.net/Xiaomi-Redmi-15C-4G-smartphone-review-Ideal-second-phone-with-120-Hz-display-audio-jack.1147375.0.html" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Notebookcheck’s Wi-Fi browsing test</a>. Can it outlast the Sego Epic or Dcode Cygnal Ultra? We couldn’t verify a comparable test for either phone, so the three-way race remains open.</p>
+        <p>The Sego Epic has the biggest battery of the three. Its extra 1,000 mAh makes it an appealing choice on paper. The most useful clue about how long a charge might last, though, comes from a test that used the same Redmi twice and changed the screen setting.</p>
+      </div>
+
+      <section class="mt-10">
+        <h2 class="font-serif text-3xl font-medium text-peengh-navy">How much difference does 60 Hz make?</h2>
+        <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+          <p><a href="https://gadgetren.com/2025/09/30/review-redmi-15c-316705/" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Gadgetren</a> ran the PCMark Work 3.0 battery test on the Redmi 15C with a full battery and screen brightness set to 50%. At 60 Hz, the phone scored <strong>18 h 41 min</strong>. At 120 Hz, it scored <strong>16 h 59 min</strong>.</p>
+          <p>That’s a gain of <strong>1 hour and 42 minutes</strong> at 60 Hz in this test. If you’re heading out for a long day and can live with less fluid scrolling, try 60 Hz. How much extra time you get will depend on what you do with the phone.</p>
+        </div>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="font-serif text-3xl font-medium text-peengh-navy">Redmi 15C 4G battery test results</h2>
+        <div class="mt-5 overflow-x-auto border border-peengh-line rounded-2xl">
+          <table class="w-full min-w-[560px] border-collapse text-left text-sm">
+            <caption class="p-4 text-left text-peengh-muted">Independent tests of the 4G model</caption>
+            <thead class="bg-peengh-paper"><tr><th scope="col" class="p-4">Publication</th><th scope="col" class="p-4">Test</th><th scope="col" class="p-4">Result</th></tr></thead>
+            <tbody class="divide-y divide-peengh-line">
+              <tr><th scope="row" class="p-4"><a href="https://www.notebookcheck.net/Xiaomi-Redmi-15C-4G-smartphone-review-Ideal-second-phone-with-120-Hz-display-audio-jack.1147375.0.html" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Notebookcheck</a></th><td class="p-4">Web browsing over Wi-Fi</td><td class="p-4 font-semibold">20 h 57 min</td></tr>
+              <tr><th scope="row" class="p-4"><a href="https://www.lesnumeriques.com/telephone-portable/xiaomi-redmi-15c-p77017/test.html" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Les Numériques</a></th><td class="p-4">Mixed use, viSer protocol</td><td class="p-4 font-semibold">19 h 46 min</td></tr>
+              <tr><th scope="row" class="p-4"><a href="https://gadgetren.com/2025/09/30/review-redmi-15c-316705/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Gadgetren</a></th><td class="p-4">PCMark Work 3.0 at 60 Hz</td><td class="p-4 font-semibold">18 h 41 min</td></tr>
+              <tr><th scope="row" class="p-4"><a href="https://gadgetren.com/2025/09/30/review-redmi-15c-316705/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Gadgetren</a></th><td class="p-4">PCMark Work 3.0 at 120 Hz</td><td class="p-4 font-semibold">16 h 59 min</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 text-base leading-relaxed text-gray-700">If you spend most of your time reading articles over Wi-Fi, the browsing result is the closest match here. If you switch between apps throughout the day, the mixed-use result is a better reference. Averaging the four figures would give the two screen settings double weight and blur the differences between tests.</p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="font-serif text-3xl font-medium text-peengh-navy">Which phone has the biggest battery?</h2>
+        <div class="mt-5 overflow-x-auto border border-peengh-line rounded-2xl">
+          <table class="w-full min-w-[560px] border-collapse text-left text-sm">
+            <caption class="p-4 text-left text-peengh-muted">Manufacturer specifications for the three phones</caption>
+            <thead class="bg-peengh-paper"><tr><th scope="col" class="p-4">Phone</th><th scope="col" class="p-4">Battery capacity</th><th scope="col" class="p-4">Charging details</th></tr></thead>
+            <tbody class="divide-y divide-peengh-line">
+              <tr><th scope="row" class="p-4"><a href="https://www.mi.com/pk/product/redmi-15c/specs/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Redmi 15C 4G</a></th><td class="p-4">6,000 mAh typical</td><td class="p-4">Supports 33 W</td></tr>
+              <tr><th scope="row" class="p-4"><a href="https://segoexperience.com/products/sego-epic" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Sego Epic</a></th><td class="p-4">7,000 mAh</td><td class="p-4">18 W adapter included</td></tr>
+              <tr><th scope="row" class="p-4"><a href="https://store.dcode.com.pk/products/cygnal-ultra-16gb-128gb" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Dcode Cygnal Ultra</a></th><td class="p-4">6,000 mAh</td><td class="p-4">Supports 18 W</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+          <p><strong>Sego Epic.</strong> Its 7,000 mAh battery holds about 17% more charge than either 6,000 mAh battery. You also get the largest display here at 7.2 inches. The screen’s brightness and how often you use it help determine how quickly you spend that extra charge. You can’t assume a 17% gain in hours.</p>
+          <p><strong>Dcode Cygnal Ultra.</strong> The Dcode pairs its 6,000 mAh battery with a 6.74-inch screen, slightly smaller than the Redmi’s 6.9-inch display. Even with matching battery capacities, the phones can draw power at different rates. If the Dcode costs less when you shop, the open question is how its runtime compares. The missing test gives us no reason to place it last.</p>
+        </div>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="font-serif text-3xl font-medium text-peengh-navy">How long does the Redmi 15C take to charge?</h2>
+        <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+          <p><a href="https://www.lesnumeriques.com/telephone-portable/xiaomi-redmi-15c-p77017/test.html" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Les Numériques</a> reported a full charge in <strong>1 h 27 min</strong>. <a href="https://www.notebookcheck.net/Xiaomi-Redmi-15C-4G-smartphone-review-Ideal-second-phone-with-120-Hz-display-audio-jack.1147375.0.html" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Notebookcheck</a> reported just over two hours for a full cycle. <a href="https://gadgetren.com/2025/09/30/review-redmi-15c-316705/" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Gadgetren</a> measured <strong>73 minutes from 10% to 100%</strong>, giving the phone a head start.</p>
+          <p>For a quick top-up before leaving home, none of those figures tells you exactly how much charge you’ll gain in 15 minutes. The Redmi’s 33 W rating alone can’t settle which of the three phones would gain the most in that time.</p>
+        </div>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="font-serif text-3xl font-medium text-peengh-navy">Which one should you buy?</h2>
+        <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+          <p>We’d choose the <strong>Redmi 15C 4G</strong> for the combination of documented browsing endurance and a tested way to stretch a charge. Choose the <strong>Sego Epic</strong> if you want the biggest battery and screen. If the <strong>Dcode Cygnal Ultra</strong> fits your budget better, weigh the saving against the uncertainty about runtime.</p>
+          <p>Use <a href="{{ url_for('smart_finder', find=1, budget=50000, priorities='battery', use='everyday', pta='approved') }}" class="text-peengh-teal font-semibold hover:underline">Peengh Smart Finder</a> to compare offers in Pakistan. Check the storage variant, PTA status and final price with the seller. For the Redmi, look for the 4G model with the Helio G81-Ultra processor.</p>
+          <p class="pt-6 border-t border-peengh-line text-sm text-peengh-muted"><em>How we compared these phones</em> — Peengh reviewed published tests and manufacturer specifications. We didn’t test the phones ourselves. We found no comparable independent runtime for the Sego Epic or Dcode Cygnal Ultra in the sources we reviewed.</p>
+        </div>
+      </section>
+    </article>
+
+    <aside class="lg:sticky lg:top-36 bg-peengh-navy text-white rounded-3xl p-6">
+      <p class="font-mono text-xs uppercase tracking-wider text-peengh-amber">What the evidence shows</p>
+      <h2 class="mt-3 font-serif text-2xl">Documented endurance, with an open comparison.</h2>
+      <p class="mt-4 text-sm leading-relaxed text-gray-200">The Redmi has several published runtime results. The Sego has the largest battery. Neither specification alone settles the three-way race.</p>
+      <div class="mt-6 pt-5 border-t border-white/15 text-sm">
+        <span class="block text-gray-300">Longest Redmi result cited</span>
+        <strong class="block mt-1 text-xl">20 h 57 min</strong>
+        <span class="block mt-1 text-xs text-gray-300">Notebookcheck Wi-Fi browsing test</span>
+      </div>
+      <a href="{{ url_for('smart_finder', find=1, budget=50000, priorities='battery', use='everyday', pta='approved') }}" class="mt-6 inline-flex justify-center items-center w-full min-h-11 px-4 rounded-full bg-peengh-amber font-semibold hover:bg-[#9F4F24] transition">Find battery phones under Rs 50,000</a>
+      <p class="mt-3 text-xs leading-relaxed text-gray-300">Test results depend on conditions. Confirm the exact model, variant, PTA status and final price with the retailer.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} in Pakistan | Peengh{% endblock %}
+{% block meta_desc %}{{ heading }} in Pakistan. {{ introduction }}{% endblock %}
+{% block content %}
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <nav aria-label="Breadcrumb"><a href="/guides">Buying guides</a> / {{ heading }}</nav>
+  <h1 class="font-serif text-3xl font-medium text-peengh-navy mt-5">{{ heading }} in Pakistan</h1>
+  <p class="mt-4 text-base leading-relaxed text-gray-700">{{ introduction }}</p>
+  <p class="mt-4 text-sm text-gray-500">Automated shortlist based on listed specifications. Latest matching offer check {{ updated }}.</p>
+  {% with finder_products=phones, finder_title='PTA-approved listings' %}{% include "partials/finder_results.html" %}{% endwith %}
+  <a class="text-peengh-teal font-semibold hover:underline" href="{{ finder }}">Change preferences in Smart Finder</a>
+  <a class="block mt-4 text-peengh-teal font-semibold hover:underline" href="{{ url_for('redmi_13_camera_review') }}">Read the Redmi 13 camera review</a>
+</div>
+<script type="application/ld+json">{{ listing|tojson }}</script>
+{% endblock %}

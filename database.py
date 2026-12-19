@@ -386,13 +386,6 @@ def init_db():
     except sqlite3.OperationalError:
         cursor.execute("ALTER TABLE price_history ADD COLUMN pta_status TEXT NOT NULL DEFAULT 'unknown'")
         print("  [DB] Added pta_status column to price_history table")
-    cursor.execute("""
-        UPDATE price_history SET pta_status = COALESCE((
-            SELECT o.pta_status FROM offers o WHERE o.id = price_history.offer_id
-        ), 'unknown')
-        WHERE pta_status IS NULL OR pta_status = '' OR pta_status = 'unknown'
-    """)
-
     product_columns = {
         "specs_json": "TEXT",
         "specs_source": "TEXT",
@@ -424,113 +417,9 @@ def init_db():
         if name not in offer_columns:
             cursor.execute(f"ALTER TABLE offers ADD COLUMN {name} TEXT DEFAULT 'unknown'")
             print(f"  [DB] Added {name} column to offers table")
-    for offer in cursor.execute("SELECT id, title FROM offers").fetchall():
-        cursor.execute(
-            "UPDATE offers SET warranty = ?, condition = ? WHERE id = ?",
-            (classify_warranty(offer["title"]), classify_condition(offer["title"]), offer["id"]),
-        )
-    cursor.execute("""
-        UPDATE offers SET pta_status = CASE
-            WHEN REPLACE(UPPER(title), '-', ' ') LIKE '%NON PTA%'
-              OR UPPER(title) LIKE '%NONPTA%' THEN 'non_pta'
-            WHEN REPLACE(UPPER(title), '-', ' ') LIKE '%PTA APPROVED%' THEN 'approved'
-            ELSE 'unknown'
-        END
-    """)
-
-    cursor.execute("""
-        UPDATE offers SET pta_status = 'approved'
-        WHERE pta_status = 'unknown' AND retailer_id IN (
-            SELECT id FROM retailers WHERE slug IN ('priceoye', 'priceoye.pk')
-        )
-    """)
-    cursor.execute("""
-        UPDATE products SET ram = ''
-        WHERE ram IS NOT NULL AND (
-            UPPER(ram) LIKE '%TB'
-            OR (UPPER(ram) LIKE '%GB' AND CAST(REPLACE(UPPER(ram), 'GB', '') AS INTEGER) > 48)
-        )
-    """)
-    merge_product_variant(
-        conn,
-        "Apple iPhone 17 Pro 12GB 128GB",
-        "Apple iPhone 17 Pro 12GB 256GB",
-    )
-    split_s25_fe_storage_variant(conn)
-    sync_catalogue_master(conn)
-    apply_specification_overrides(conn)
-    cursor.execute("DELETE FROM products WHERE device_category = 'other_devices'")
-    cursor.execute("""
-        UPDATE product_images SET is_active = 0
-        WHERE LOWER(image_url) LIKE '%out-of-stock%'
-           OR LOWER(image_url) LIKE '%out_of_stock%'
-           OR LOWER(image_url) LIKE '%outofstock%'
-           OR LOWER(image_url) LIKE '%sold-out%'
-           OR LOWER(image_url) LIKE '%sold_out%'
-           OR LOWER(image_url) LIKE '%soldout%'
-           OR LOWER(image_url) LIKE '%no-image%'
-           OR LOWER(image_url) LIKE '%no_image%'
-           OR LOWER(image_url) LIKE '%image-unavailable%'
-           OR LOWER(RTRIM(image_url, '/')) IN ('https://images.priceoye.pk', 'http://images.priceoye.pk')
-    """)
-    cursor.execute("""
-        UPDATE products SET image_url = ''
-        WHERE LOWER(image_url) LIKE '%out-of-stock%'
-           OR LOWER(image_url) LIKE '%out_of_stock%'
-           OR LOWER(image_url) LIKE '%outofstock%'
-           OR LOWER(image_url) LIKE '%sold-out%'
-           OR LOWER(image_url) LIKE '%sold_out%'
-           OR LOWER(image_url) LIKE '%soldout%'
-           OR LOWER(image_url) LIKE '%no-image%'
-           OR LOWER(image_url) LIKE '%no_image%'
-           OR LOWER(image_url) LIKE '%image-unavailable%'
-           OR LOWER(RTRIM(image_url, '/')) IN ('https://images.priceoye.pk', 'http://images.priceoye.pk')
-    """)
-    cursor.execute("""
-        DELETE FROM product_images
-        WHERE id NOT IN (
-            SELECT MIN(id)
-            FROM product_images
-            GROUP BY brand, model_key, COALESCE(color, ''),
-                     COALESCE(storage_variant, ''), source
-        )
-    """)
-    cursor.execute("""
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_images_identity
-        ON product_images (
-            brand, model_key, COALESCE(color, ''),
-            COALESCE(storage_variant, ''), source
-        )
-    """)
-
-    for row in cursor.execute(
-        "SELECT id, specs_json FROM products WHERE specs_json IS NOT NULL AND specs_json != ''"
-    ).fetchall():
-        try:
-            specifications = json.loads(row["specs_json"])
-        except (TypeError, json.JSONDecodeError):
-            continue
-        if (
-            not isinstance(specifications, dict)
-            or "chipset" not in specifications
-            or is_usable_chipset(specifications.get("chipset"))
-        ):
-            continue
-        specifications.pop("chipset", None)
-        cursor.execute(
-            "UPDATE products SET specs_json = ? WHERE id = ?",
-            (json.dumps(specifications, ensure_ascii=False, sort_keys=True), row["id"]),
-        )
-    cursor.execute("""
-        UPDATE products SET image_url = ''
-        WHERE LOWER(image_url) LIKE '%whatmobile.com.pk%'
-    """)
-    cursor.execute("""
-        DELETE FROM product_images
-        WHERE source = 'whatmobile' OR LOWER(source_url) LIKE '%whatmobile.com.pk%'
-    """)
-    cursor.execute("DELETE FROM retailers WHERE slug = 'whatmobile' OR domain = 'whatmobile.com.pk'")
-    refresh_all_product_price_summaries(conn)
+    # Server startup must never run catalogue merges or reclassify past claims.
+    from observations import install
+    install(conn)
 
     conn.commit()
     conn.close()

@@ -1,0 +1,26 @@
+REVIEWS = (
+    {
+        "slug": "redmi-13-camera-review-pakistan-under-50000",
+        "title": "Best Camera Phone Under Rs 50,000 in Pakistan | Redmi 13",
+        "card_title": "Best camera phone under Rs 50,000",
+        "description": "Looking for the best camera phone under Rs 50,000 in Pakistan? See why the PTA-approved Redmi 13 4G is Peengh’s daylight pick, with photo samples.",
+        "excerpt": "Why the Redmi 13 4G is Peengh’s daylight pick, including its camera compromises and independent photo samples.",
+        "template": "guide_redmi_13.html",
+        "eyebrow": "Camera review",
+        "image": "images/guides/redmi-13-camera.jpg",
+        "image_alt": "Redmi 13 4G rear cameras",
+    },
+    {
+        "slug": "redmi-15c-4g-vs-sego-epic-vs-dcode-cygnal-ultra-battery-life",
+        "title": "Redmi 15C 4G vs Sego Epic vs Dcode Cygnal Ultra Battery Life",
+        "card_title": "Best battery life under Rs 50,000",
+        "description": "Compare Redmi 15C 4G battery tests with Sego Epic and Dcode Cygnal Ultra specs. See how much longer the Redmi lasted at 60 Hz and what remains unknown.",
+        "excerpt": "The Sego Epic has the biggest battery. The Redmi 15C 4G lasted nearly 21 hours in a Wi-Fi browsing test. Here’s what that means for your shortlist.",
+        "template": "review_battery_life.html",
+        "eyebrow": "Battery comparison",
+        "image": None,
+        "image_alt": None,
+    },
+)
+
+REVIEW_BY_SLUG = {review["slug"]: review for review in REVIEWS}

@@ -156,48 +156,21 @@ def _capacities(title):
 
 def parse_storage(title):
     """Extract storage, excluding capacities explicitly labelled as RAM."""
-    matches = [
-        m for m in _capacities(title)
-        if not re.match(r'\s*RAM\b', title[m.end():], re.IGNORECASE)
-    ]
-    if not matches:
-        return None
-    match = max(
-        matches,
-        key=lambda item: int(item.group(1)) * (1024 if item.group(2).upper() == "TB" else 1),
-    )
-    return f"{int(match.group(1))}{match.group(2).upper()}"
+    from integrity import memory
+    amount=memory(title)[1]
+    return f"{amount}GB" if amount else None
 
 
 def parse_ram(title):
-    """Extract plausible RAM without treating storage-only capacities as memory."""
-    match = re.search(r'(\d+)\s*(GB|TB)\s*RAM\b', title or "", re.IGNORECASE)
-    if not match:
-        match = re.search(r'\bRAM\s*:?\s*(\d+)\s*(GB|TB)\b', title or "", re.IGNORECASE)
-    if match:
-        value = int(match.group(1))
-        unit = match.group(2).upper()
-        return f"{value}{unit}" if unit == "GB" and 1 <= value <= 48 else None
-
-    matches = _capacities(title)
-    if len(matches) > 1:
-        for capacity in matches[:2]:
-            value = int(capacity.group(1))
-            unit = capacity.group(2).upper()
-            if unit == "GB" and 1 <= value <= 48:
-                return f"{value}{unit}"
-    return None
+    from integrity import memory
+    amount=memory(title)[0]
+    return f"{amount}GB" if amount else None
 
 
 def classify_pta_status(title, retailer_slug=None):
-    normalized = re.sub(r"[\s-]+", " ", str(title or "").upper())
-    if re.search(r"\bNON ?PTA\b|\bPTA (?:NOT APPROVED|UNAPPROVED)\b", normalized):
-        return "non_pta"
-    if re.search(r"\bPTA APPROVED\b", normalized):
-        return "approved"
-    if retailer_slug in {"priceoye", "priceoye.pk"}:
-        return "approved"
-    return "unknown"
+    # Legacy caller lacks a listing URL. Store policy requires one.
+    from retailer_claims import claim
+    return claim(title,retailer_slug,"https://listing.invalid/")[0]
 
 
 def parse_price(price_text):
@@ -265,6 +238,10 @@ def human_time_ago(dt_str):
     try:
         dt = parse_timestamp(dt_str)
         delta = datetime.now(timezone.utc) - dt
+        if delta.total_seconds() < -300:
+            return "Check time unavailable"
+        if delta.total_seconds() < 0:
+            return "Just now"
         if delta.days > 0:
             return f"{delta.days} day{'s' if delta.days > 1 else ''} ago"
         hours = delta.seconds // 3600

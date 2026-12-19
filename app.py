@@ -6,13 +6,17 @@ import os
 import re
 import json
 from datetime import datetime, timedelta, timezone
-from flask import Flask, Response, render_template, request, jsonify, redirect, url_for, g
+from buying_pages import PAGES
+from reviews import REVIEWS, REVIEW_BY_SLUG
+from flask import abort, Flask, Response, render_template, request, jsonify, redirect, url_for, g
 from xml.etree.ElementTree import Element, SubElement, tostring
 from urllib.parse import urlencode
 
 from catalogue import classify_condition, classify_warranty, newest_first_sort_key, standard_model_name
 from database import get_db, init_db, seed_retailers, slugify
-from scrapers.utils import classify_pta_status, human_time_ago, parse_timestamp
+from scrapers.utils import human_time_ago, parse_timestamp
+from retailer_claims import claim
+from matching import family_links
 from image_resolver import is_usable_product_image, resolve_image, save_scraped_image
 from pricing import (
     PTA_PRIORITY,
@@ -26,12 +30,14 @@ from pricing import (
 from werkzeug.datastructures import MultiDict
 from smart_finder import (
     BUDGET_RANGES,
+    model_terms,
     _metrics,
     BRAND_OPTIONS,
     BUDGET_OPTIONS,
     PRIORITY_OPTIONS,
     USE_OPTIONS,
     parse_preferences,
+    money_bounds,
     rank_phones,
 )
 from product_content import (
@@ -45,14 +51,19 @@ from product_content import (
     segment_bounds,
 )
 import config
+from integrity import prepare, specs, resolve, inspect_offer, memory, qualifiers
+from zoneinfo import ZoneInfo
 
 app = Flask(__name__)
+# Editorial threshold only. Finder keeps the user's complete eligible result set.
+app.config["MIN_PICK_STORES"]=2 if os.getenv("PEENGH_MIN_PICK_STORES")=="2" else 3
 app.secret_key = config.SECRET_KEY
+app.config["BUYING_PAGES"]=set(os.getenv("PEENGH_BUYING_PAGES","").split(",")) & set(PAGES)
 
 PRICED_PRODUCT_SQL = """
     p.lowest_price > 0
     AND EXISTS (
-        SELECT 1 FROM offers AS available_offer
+        SELECT 1 FROM eligible AS available_offer
         WHERE available_offer.product_id = p.id
           AND available_offer.in_stock = 1
           AND available_offer.price > 0
@@ -61,14 +72,14 @@ PRICED_PRODUCT_SQL = """
 """
 CURRENT_STORE_COUNT_SQL = """
     (SELECT COUNT(DISTINCT current_offer.retailer_id)
-     FROM offers AS current_offer
+     FROM eligible AS current_offer
      WHERE current_offer.product_id = p.id
        AND current_offer.in_stock = 1
        AND current_offer.price > 0)
 """
 APPROVED_STORE_COUNT_SQL = """
     (SELECT COUNT(DISTINCT approved_offer.retailer_id)
-     FROM offers AS approved_offer
+     FROM eligible AS approved_offer
      WHERE approved_offer.product_id = p.id
        AND approved_offer.in_stock = 1
        AND approved_offer.price > 0
@@ -86,7 +97,7 @@ def format_pkt_timestamp(value):
     if not value:
         return ""
     try:
-        parsed = parse_timestamp(value).astimezone(timezone(timedelta(hours=5)))
+        parsed = parse_timestamp(value).astimezone(ZoneInfo("Asia/Karachi"))
     except (TypeError, ValueError):
         return ""
     return f"{parsed.day} {parsed:%b %Y, %H:%M} PKT"
@@ -100,19 +111,7 @@ def redirect_pk_domains():
 
 
 def load_product_specifications(product):
-    try:
-        stored = json.loads(product.get("specs_json") or "{}")
-    except (TypeError, json.JSONDecodeError):
-        stored = {}
-    if not isinstance(stored, dict):
-        stored = {}
-    keys = ("display", "chipset", "ram", "storage", "camera", "battery", "charging")
-    specs = {key: str(stored[key]) for key in keys if stored.get(key)}
-    if product.get("ram"):
-        specs.setdefault("ram", product["ram"])
-    if product.get("storage"):
-        specs.setdefault("storage", product["storage"])
-    return specs
+    return product.get("resolved") or specs(product)
 
 
 def build_product_structured_data(product, offers):
@@ -139,7 +138,7 @@ def build_product_structured_data(product, offers):
 
     summary = summarize_offers(offers, product.get("price_pta_status"))
     available_offers = summary["offers"]
-    if available_offers:
+    if available_offers and all(o.get("evidence")=="exact" for o in available_offers):
         data["offers"] = {
             "@type": "AggregateOffer",
             "priceCurrency": "PKR",
@@ -183,12 +182,21 @@ def close_db(exception):
 def get_db_conn():
     if "_database" not in g:
         g._database = get_db()
+        if request.endpoint not in ("refresh_price","health"):
+            if request.endpoint=="compare":
+                prepare(g._database,slugs=(request.view_args["slug_a"],request.view_args["slug_b"]))
+            elif request.endpoint=="search_suggestions":
+                prepare(g._database,search=request.args.get("q",""))
+            else:
+                prepare(g._database)
     return g._database
 
 
 def enrich_products_with_images(products):
     """Resolve all exact-model images so templates can retry failed sources."""
     for p in products:
+        if "specs_json" in p:
+            resolve(p)
         stored_image = p.get("image_url") or ""
         if not is_usable_product_image(stored_image):
             stored_image = ""
@@ -221,11 +229,12 @@ def versioned_static(filename):
 def inject_helpers():
     return {
         "human_time_ago": human_time_ago,
-        "now": datetime.utcnow(),
+        "now": datetime.now(timezone.utc),
         "product_placeholder": url_for("static", filename="images/product-placeholder.svg"),
         "absolute_url": absolute_url,
         "pta_label": pta_label,
         "versioned_static": versioned_static,
+        "reviews": REVIEWS,
     }
 
 
@@ -247,8 +256,13 @@ LOCAL_BRAND_IMAGES = {
 
 
 def build_price_history_context(rows, current_price):
+    lows={}
+    for row in rows:
+        if row["price"] and row["price"]>0:
+            day=str(row["date"])
+            lows[day]=min(lows.get(day,row["price"]),row["price"])
     records = sorted(
-        ({"date": str(row["date"]), "price": int(row["price"])} for row in rows),
+        ({"date": day, "price": int(price)} for day,price in lows.items()),
         key=lambda row: row["date"],
     )
     if not records:
@@ -268,10 +282,15 @@ def build_price_history_context(rows, current_price):
     price_range = highest - lowest
     points = []
     for index, price in enumerate(prices):
-        x = index / (len(prices) - 1) * 1000 if len(prices) > 1 else 500
+        x = (datetime.fromisoformat(records[index]["date"])-first).days / (last-first).days * 1000 if last>first else 500
         y = 250 - (price - lowest) / price_range * 200 if price_range else 150
         points.append(f"{x:.1f},{y:.1f}")
 
+    segments=[]
+    for index,point in enumerate(points):
+        if not index or (datetime.fromisoformat(records[index]["date"])-datetime.fromisoformat(records[index-1]["date"])).days!=1:
+            segments.append([])
+        segments[-1].append(point)
     difference = round((current_price - average) / average * 100, 1) if average else 0
     date_label = (
         first.strftime("%d %b %Y") if first == last
@@ -281,10 +300,15 @@ def build_price_history_context(rows, current_price):
         "records": len(records),
         "has_chart": len(records) > 1 and price_range > 0,
         "points": " ".join(points),
+        "segments":[dict(points=" ".join(group),start=group[0].split(",")[0],end=group[-1].split(",")[0],
+                         y=group[0].split(",")[1],single=len(group)==1) for group in segments],
         "area_points": f"0,300 {' '.join(points)} 1000,300",
         "lowest": lowest,
         "highest": highest,
         "average": average,
+        "above_low": round(100*(current_price-lowest)/lowest,1),
+        "movement":prices[-1]-prices[-2] if len(prices)>1 else None,
+        "recent":(datetime.now(ZoneInfo("Asia/Karachi")).date()-last.date()).days in range(4),
         "latest": prices[-1],
         "difference": abs(difference),
         "trend": "below" if difference < 0 else "above" if difference > 0 else "at",
@@ -295,77 +319,79 @@ def build_price_history_context(rows, current_price):
     }
 
 
+def recommend(conn, prefs, minimum=1):
+    products = [dict(r) for r in conn.execute("""
+        SELECT p.*, 1 AS memory_checked, MAX(CASE WHEN s.pta_status='approved' THEN s.low END) approved_price,
+          MAX(CASE WHEN s.pta_status='likely_approved' THEN s.low END) likely_approved_price,
+          MAX(CASE WHEN s.pta_status='non_pta' THEN s.low END) non_pta_price,
+          MAX(CASE WHEN s.pta_status='unknown' THEN s.low END) unknown_price,
+          MAX(CASE WHEN s.pta_status='approved' THEN s.stores END) store_count,
+          group_concat(CASE WHEN s.exact THEN s.pta_status END) verified_groups
+        FROM listed p JOIN summaries s ON p.id=s.product_id
+        WHERE p.device_category='smartphones' AND s.stores>=?
+          AND (?=0 OR EXISTS (
+            SELECT 1 FROM eligible e WHERE e.product_id=p.id AND e.pta_status=s.pta_status
+            AND e.price=s.low AND fits_memory(e.title,?,?)
+          ))
+        GROUP BY p.id
+    """,(minimum,int(bool(prefs.get("ram") or prefs.get("storage"))),
+         prefs.get("ram"),prefs.get("storage")))]
+    results=rank_phones(products,prefs)
+    if not any(results.values()):
+        app.logger.info("finder_empty priority=%s bracket=%s pta=%s minimum=%s",
+                        prefs["priorities"],prefs["budget_choice"],prefs["pta"],minimum)
+    return results
+
+
 @app.route("/")
 def home():
     conn = get_db_conn()
 
-    popular = conn.execute(f"""
-        SELECT p.id, p.title, p.brand, p.slug, p.image_url,
-               p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count,
-               p.view_count, p.storage, p.ram, {APPROVED_STORE_COUNT_SQL} AS store_count
-        FROM products p
-        WHERE {PRICED_PRODUCT_SQL} AND p.device_category='smartphones'
-          AND p.price_pta_status='approved' AND {APPROVED_STORE_COUNT_SQL} >= 3
-        ORDER BY p.view_count DESC, p.created_at DESC, p.id
-    """).fetchall()
-    # Keep popular models visible at different price points.
+    minimum=2 if app.config["MIN_PICK_STORES"]==2 else 3
+    popular = [dict(r) for r in conn.execute("""
+        SELECT p.*,s.stores AS store_count, s.low AS approved_price, s.exact AS verified
+        FROM listed p JOIN summaries s ON s.product_id=p.id AND s.pta_status='approved'
+        WHERE p.device_category='smartphones' AND s.stores>=?
+        ORDER BY p.view_count DESC,p.id
+    """,(minimum,))]
+    comparison_counts={}
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='comparison_counts'").fetchone():
+        comparison_counts=dict(conn.execute("SELECT product_id,views FROM comparison_counts"))
+    for p in popular:
+        p["comparisons"]=comparison_counts.get(p["id"],0)
+    popular.sort(key=lambda p:(-p["verified"],-p["comparisons"]))
     trending = []
-    for low, high, count in [(0,50000,2),(50000,100000,2),(100000,250000,2),(250000,float("inf"),2)]:
-        trending.extend([p for p in popular if low < p["lowest_price"] <= high][:count])
-    ids = {p["id"] for p in trending}
-    trending.extend([p for p in popular if p["id"] not in ids][:8-len(trending)])
-    trending = enrich_products_with_images([dict(r) for r in trending])
-    # One current price per retailer within the displayed PTA group.
+    used_models=set()
+    for low,high in [(0,50000),(50000,100000),(100000,250000),(250000,float("inf"))]:
+        match = next((p for p in popular if low<p["approved_price"]<=high and (p["model_id"] or -p["id"]) not in used_models),None)
+        if match:
+            trending.append(match)
+            used_models.add(match["model_id"] or -match["id"])
+    trending = enrich_products_with_images(trending)
     for item in trending:
         item["stores"] = conn.execute("""
-            SELECT r.name, MIN(o.price) AS price FROM offers o
-            JOIN retailers r ON r.id=o.retailer_id
-            WHERE o.product_id=? AND o.price>0 AND o.in_stock=1
-              AND COALESCE(NULLIF(o.pta_status,''),'unknown')=?
-            GROUP BY r.id ORDER BY price, r.name
-        """, (item["id"], item["price_pta_status"])).fetchall()
-        if item["stores"]:
-            item["lowest_price"] = item["stores"][0]["price"]
-            item["highest_price"] = item["stores"][-1]["price"]
-    featured = max(trending, key=lambda p: p["view_count"], default=None)
-    if featured:
-        featured["model_name"] = standard_model_name(featured["title"], featured["brand"])
-
+            SELECT r.name,MIN(o.price) price FROM eligible o JOIN retailers r ON r.id=o.retailer_id
+            WHERE o.product_id=? AND o.pta_status='approved'
+            GROUP BY r.id ORDER BY price,r.name
+        """,(item["id"],)).fetchall()
+        item["model_name"] = standard_model_name(item["title"],item["brand"])
+    featured = max(trending,key=lambda p:(p["verified"],p["comparisons"],p["view_count"]),default=None)
     focus = request.args.get("focus","camera")
-    focuses = {"camera":"Camera","performance":"Gaming","battery":"Battery","value":"Value"}
+    focuses = {"camera":"Camera","performance":"Gaming","battery":"Battery","value":"Value",
+               "display":"Display","longevity":"Long-term use"}
     if focus not in focuses:
-        focus = "camera"
-    budget = request.args.get("budget", type=int)
-    if budget not in dict(BUDGET_OPTIONS):
-        budget = None
-    prefs = parse_preferences(MultiDict())
-    prefs.update(pta="approved", priorities=[] if focus=="value" else [focus],
-                 brand="any", storage=None, use="everyday")
-    prefs["budget_min"], prefs["budget_max"] = BUDGET_RANGES.get(budget,(None,None))
-    candidates = [dict(r) for r in conn.execute(f"""
-        SELECT p.*, MIN(o.price) AS approved_price FROM products p
-        JOIN offers o ON o.product_id=p.id
-        WHERE p.device_category='smartphones' AND {PRICED_PRODUCT_SQL}
-          AND o.pta_status='approved' AND o.price>0 AND o.in_stock=1
-          AND {APPROVED_STORE_COUNT_SQL} >= 3
-        GROUP BY p.id
-    """)]
-    ranked = rank_phones(candidates, prefs, limit=max(1,len(candidates)))["all"]
-    if focus == "value":
-        # Prefer lower prices among models with substantial specification coverage.
-        ranked = [p for p in ranked if p.get("ram") and p.get("storage") and p.get("specs_json") not in (None, "", "{}")]
-        ranked.sort(key=lambda p: -(p["score"] / (p["price"] ** 0.5)))
-    else:
-        ranked = [p for p in ranked if not p["cautions"]]
-    selected = ranked[:3]
-    if budget is None:
-        selected = []
-        for low, high in [(0,50000),(50000,100000),(100000,250000)]:
-            match = next((p for p in ranked if low < p["price"] <= high), None)
-            if match:
-                selected.append(match)
-        selected.extend([p for p in ranked if p not in selected][:3-len(selected)])
-    picks = enrich_products_with_images(selected)
+        focus="camera"
+    budget=request.args.get("budget",type=int)
+    if budget not in BUDGET_RANGES:
+        budget=None
+    # Explicit searches can return lower-coverage Finder matches without a Pick badge.
+    filtered=any(key in request.args for key in ("focus","budget","needs","priorities"))
+    args=MultiDict(request.args)
+    args.setlist("priorities",args.getlist("priorities") or [focus])
+    args["find"]="1"
+    args["pta"]="approved"
+    prefs=parse_preferences(args)
+    picks=enrich_products_with_images(recommend(conn,prefs,minimum=1 if filtered else minimum)["all"])
     for p in picks:
         metrics = _metrics(p)
         p["highlight"] = p["reasons"][-1] if len(p["reasons"])>1 else "Listed specifications available"
@@ -374,6 +400,8 @@ def home():
         p["tradeoff"] = {"camera":"Megapixels alone cannot predict low-light quality.",
             "performance":"Check sustained frame rates for your favourite games.",
             "battery":"Screen brightness and network use affect battery life.",
+            "display":"Confirm outdoor brightness with the retailer.",
+            "longevity":"Check the remaining software support period.",
             "value":"Check software support and warranty before buying."}[focus]
         for field, label in [("storage","storage"),("ram","RAM")]:
             capacity = metrics[field]
@@ -383,43 +411,61 @@ def home():
                 break
 
     excluded_ids = [p["id"] for p in trending + picks]
+    models={p.get("model_id") for p in trending+picks} - {None}
+    excluded_ids.extend(r["id"] for r in conn.execute("SELECT id,model_id FROM listed") if r["model_id"] in models)
     exclusion_sql = ""
     if excluded_ids:
         exclusion_sql = f"AND p.id NOT IN ({','.join('?' for _ in excluded_ids)})"
     price_gaps = conn.execute(f"""
         WITH store_prices AS (
             SELECT product_id, retailer_id, pta_status, MIN(price) AS price
-            FROM offers WHERE in_stock=1 AND price>0 AND pta_status IN ('approved','non_pta')
+            FROM eligible WHERE evidence='exact' AND in_stock=1 AND price>0 AND pta_status IN ('approved','non_pta')
             GROUP BY product_id, retailer_id, pta_status
-        )
+        ), ranked_gaps AS (
         SELECT p.id,p.title,p.brand,p.slug,p.image_url,p.storage,p.price_pta_status,
+               ROW_NUMBER() OVER (PARTITION BY COALESCE(p.model_id,-p.id)
+                 ORDER BY MAX(s.price)-MIN(s.price) DESC,p.id) position,
                MIN(s.price) AS lowest_price, MAX(s.price) AS highest_price,
                MAX(s.price)-MIN(s.price) AS savings
-        FROM products p JOIN store_prices s ON s.product_id=p.id AND s.pta_status=p.price_pta_status
-        WHERE {PRICED_PRODUCT_SQL} {exclusion_sql}
+        FROM listed p JOIN store_prices s ON s.product_id=p.id AND s.pta_status=p.price_pta_status
+        WHERE {PRICED_PRODUCT_SQL} AND p.exact_variant=1 {exclusion_sql}
         GROUP BY p.id HAVING COUNT(*)>=2 AND MAX(s.price)>MIN(s.price)
-        ORDER BY savings DESC,p.id LIMIT 6
+        ) SELECT * FROM ranked_gaps WHERE position=1 ORDER BY savings DESC,id LIMIT 6
     """, excluded_ids).fetchall()
+    # Keep the existing cards useful without presenting family quotes as savings.
+    if not price_gaps:
+        price_gaps = conn.execute(f"""
+            WITH ranked AS (
+              SELECT p.id,p.title,p.slug,p.brand,p.storage,p.image_url,p.lowest_price,
+                     p.price_pta_status,0 savings,p.price_offer_count,p.view_count,
+                     ROW_NUMBER() OVER (PARTITION BY COALESCE(p.model_id,-p.id)
+                         ORDER BY p.price_offer_count DESC,p.view_count DESC,p.id) position
+              FROM listed p WHERE p.price_offer_count>=2 AND p.price_pta_status='approved'
+                AND p.device_category='smartphones' {exclusion_sql}
+            )
+            SELECT * FROM ranked WHERE position=1
+            ORDER BY price_offer_count DESC,view_count DESC,id LIMIT 6
+        """,excluded_ids).fetchall()
     price_gaps = enrich_products_with_images([dict(r) for r in price_gaps])
 
     # Historical changes use the exact same variant and approved PTA status.
     drops = conn.execute(f"""
         WITH latest AS (
-          SELECT MAX(date) AS checked FROM price_history WHERE pta_status='approved'
-            AND price>0 AND date BETWEEN date('now','-3 days') AND date('now')
+          SELECT MAX(date) AS checked FROM verified_history WHERE pta_status='approved'
+            AND price>0 AND date BETWEEN date('now','+5 hours','-3 days') AND date('now','+5 hours')
         ), prior AS (
-          SELECT product_id, MIN(price) AS previous, date AS baseline FROM price_history
+          SELECT product_id, MIN(price) AS previous, date AS baseline FROM verified_history
           WHERE date=date((SELECT checked FROM latest),'-7 days') AND pta_status='approved' AND price>0 GROUP BY product_id
         ), current_prices AS (
-          SELECT product_id, MIN(price) AS current_price FROM offers
+          SELECT product_id, MIN(price) AS current_price FROM eligible
           WHERE in_stock=1 AND price>0 AND pta_status='approved' GROUP BY product_id
         )
         SELECT p.title,p.slug,p.image_url,p.brand,p.storage,p.id,previous,current_price,
                previous-current_price AS drop_amount, baseline,(SELECT checked FROM latest) AS checked
-        FROM products p JOIN prior ON prior.product_id=p.id JOIN current_prices c ON c.product_id=p.id
+        FROM listed p JOIN prior ON prior.product_id=p.id JOIN current_prices c ON c.product_id=p.id
         WHERE {PRICED_PRODUCT_SQL} AND p.device_category='smartphones'
-          AND p.price_pta_status='approved' AND previous>current_price AND current_price=(
-          SELECT MIN(ph.price) FROM price_history ph WHERE ph.product_id=p.id AND ph.pta_status='approved'
+          AND p.exact_variant=1 AND p.price_pta_status='approved' AND previous>current_price AND current_price=(
+          SELECT MIN(ph.price) FROM verified_history ph WHERE ph.product_id=p.id AND ph.pta_status='approved'
             AND ph.date=(SELECT checked FROM latest) AND ph.price>0)
         ORDER BY drop_amount DESC,p.id LIMIT 3
     """).fetchall()
@@ -433,22 +479,30 @@ def home():
             if options:
                 pairs.append((left,options[0]))
     latest_scrape = conn.execute("""
-        SELECT MAX(scraped_at) FROM offers WHERE in_stock = 1 AND price > 0
+        SELECT MAX(datetime(COALESCE(last_checked,scraped_at))) FROM eligible WHERE in_stock = 1 AND price > 0
     """).fetchone()[0]
 
     history_product = None
     history_rows = []
     history_score = None
     requested = request.args.get("history")
-    history_pool = [p for p in trending + picks if p["slug"] == requested] or trending
+    history_pool = [p for p in trending + picks if p["slug"] == requested] if requested else trending
+    if requested and not history_pool:
+        # A link from an unfiltered Pick can recalculate the shelf after a filter change.
+        row=conn.execute("""SELECT p.*,s.exact verified FROM listed p JOIN summaries s
+            ON s.product_id=p.id AND s.pta_status='approved' WHERE p.slug=?""",(requested,)).fetchone()
+        if row:
+            history_pool=[dict(row)]
     for product in history_pool:
         rows = conn.execute("""
             SELECT date, MIN(price) AS price
-            FROM price_history
+            FROM verified_history
             WHERE product_id = ? AND pta_status = ? AND price > 0
-              AND date BETWEEN date('now', '-29 days') AND date('now')
+              AND date BETWEEN date('now','+5 hours','-29 days') AND date('now','+5 hours')
             GROUP BY date ORDER BY date
         """, (product["id"], "approved")).fetchall()
+        if not product.get("verified"):
+            rows=[]
         prices = [row["price"] for row in rows]
         score = (
             sum(current != previous for previous, current in zip(prices, prices[1:])),
@@ -463,28 +517,25 @@ def home():
         history_rows, history_product["lowest_price"] if history_product else 0
     )
 
-    if price_context["records"]:
-        price_context["recent"] = history_rows[-1]["date"] >= (datetime.now(timezone.utc).date() - timedelta(days=3)).isoformat()
     brands = []
     for brand_name in HOMEPAGE_BRANDS:
         count = conn.execute(f"""
-            SELECT COUNT(*) FROM products p WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
+            SELECT COUNT(*) FROM listed p WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
         """, (brand_name,)).fetchone()[0]
         brands.append({"brand":brand_name, "count":count})
-    stats = conn.execute(f"""
-        SELECT
-            (SELECT COUNT(*) FROM products p WHERE {PRICED_PRODUCT_SQL}) AS products,
-            (SELECT COUNT(DISTINCT retailer_id) FROM offers
-             WHERE in_stock = 1 AND price > 0) AS retailers,
-            (SELECT COUNT(*) FROM products p
-             WHERE {PRICED_PRODUCT_SQL} AND (SELECT COUNT(DISTINCT o.retailer_id) FROM offers o WHERE o.product_id=p.id AND o.price>0 AND o.in_stock=1 AND o.pta_status=p.price_pta_status AND o.pta_status IN ('approved','non_pta')) >= 2) AS multi_store_phones
-    """).fetchone()
+    stats=conn.execute("""
+        SELECT (SELECT COUNT(*) FROM summaries WHERE seq=1) products,
+        (SELECT COUNT(DISTINCT retailer_id) FROM eligible) retailers,
+        (SELECT COUNT(DISTINCT COALESCE(p.model_id,-p.id)) FROM summaries s
+         JOIN products p ON p.id=s.product_id WHERE s.stores>=? AND s.pta_status='approved'
+         AND p.device_category='smartphones') multi_store_phones
+    """,(minimum,)).fetchone()
 
     conn.close()
     g.pop("_database", None)
 
     return render_template(
-        "home.html",
+        "home.html", filtered=filtered, minimum=minimum,
         trending=trending, featured=featured, picks=picks, focuses=focuses,
         focus=focus, budget=budget, budgets=BUDGET_OPTIONS,
         price_gaps=price_gaps, drops=drops, pairs=pairs,
@@ -597,7 +648,7 @@ def device_catalogue(device_category):
     where_sql = " AND ".join(where_clauses)
 
     total_count = conn.execute(
-        f"SELECT COUNT(*) FROM products p WHERE {where_sql}", params,
+        f"SELECT COUNT(*) FROM listed p WHERE {where_sql}", params,
     ).fetchone()[0]
     per_page = 60
     total_pages = max(1, (total_count + per_page - 1) // per_page)
@@ -614,9 +665,9 @@ def device_catalogue(device_category):
     # Products
     products = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
-               p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count, p.storage, p.ram, p.view_count,
+               p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count, p.storage, p.ram, p.specs_json, p.exact_variant, p.view_count,
                p.device_category
-        FROM products p
+        FROM listed p
         WHERE {where_sql}
         ORDER BY {order_sql}
         LIMIT ? OFFSET ?
@@ -625,24 +676,24 @@ def device_catalogue(device_category):
 
     # Filter options
     all_brands = conn.execute(f"""
-        SELECT p.brand, COUNT(*) AS count FROM products p
+        SELECT p.brand, COUNT(*) AS count FROM listed p
         WHERE {PRICED_PRODUCT_SQL}{category_sql}
         GROUP BY p.brand ORDER BY count DESC
     """, filter_params).fetchall()
     all_storage = conn.execute(f"""
-        SELECT p.storage, COUNT(*) AS count FROM products p
+        SELECT p.storage, COUNT(*) AS count FROM listed p
         WHERE {PRICED_PRODUCT_SQL}{category_sql} AND p.storage IS NOT NULL AND p.storage != ''
         GROUP BY p.storage ORDER BY count DESC
     """, filter_params).fetchall()
     all_ram = conn.execute(f"""
-        SELECT p.ram, COUNT(*) AS count FROM products p
+        SELECT p.ram, COUNT(*) AS count FROM listed p
         WHERE {PRICED_PRODUCT_SQL}{category_sql} AND p.ram GLOB '[0-9]*GB'
           AND CAST(REPLACE(UPPER(p.ram), 'GB', '') AS INTEGER) BETWEEN 1 AND 48
         GROUP BY p.ram ORDER BY count DESC
     """, filter_params).fetchall()
     category_counts = {
         row["device_category"]: row["count"] for row in conn.execute(f"""
-            SELECT p.device_category, COUNT(*) AS count FROM products p
+            SELECT p.device_category, COUNT(*) AS count FROM listed p
             WHERE {PRICED_PRODUCT_SQL}
             GROUP BY p.device_category
         """).fetchall()
@@ -716,35 +767,21 @@ def smart_finder():
     results = {"all": [], "approved": [], "likely_approved": [], "non_pta": [], "unknown": []}
     if preferences["submitted"]:
         conn = get_db_conn()
-        products = [dict(row) for row in conn.execute("""
-            SELECT p.*,
-                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'approved' THEN o.price END) AS approved_price,
-                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'likely_approved' THEN o.price END) AS likely_approved_price,
-                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'non_pta' THEN o.price END) AS non_pta_price,
-                   MIN(CASE WHEN COALESCE(NULLIF(o.pta_status, ''), 'unknown') = 'unknown' THEN o.price END) AS unknown_price,
-                   COUNT(DISTINCT o.retailer_id) AS store_count
-            FROM products p
-            JOIN offers o ON o.product_id = p.id
-            WHERE p.device_category = 'smartphones'
-              AND o.in_stock = 1 AND o.price > 0
-            GROUP BY p.id
-        """).fetchall()]
-        conn.close()
-        g.pop("_database", None)
-        results = rank_phones(products, preferences)
+        results = recommend(conn,preferences)
         enriched = {}
         for group in results.values():
             for index, product in enumerate(group):
-                if product["id"] not in enriched:
-                    enriched[product["id"]] = enrich_products_with_images([product])[0]
-                group[index] = enriched[product["id"]]
+                key=(product["id"],product["pta_status"])
+                if key not in enriched:
+                    enriched[key] = enrich_products_with_images([product])[0]
+                group[index] = enriched[key]
             if group:
                 best = group[0]
                 for product in group:
                     product["compare_url"] = None
-                    if product["id"] != best["id"]:
+                    if product["id"] != best["id"] and best["pta_status"]==product["pta_status"]:
                         slug_a, slug_b = sorted((best["slug"], product["slug"]))
-                        product["compare_url"] = url_for("compare", slug_a=slug_a, slug_b=slug_b)
+                        product["compare_url"] = url_for("compare", slug_a=slug_a, slug_b=slug_b,pta=product["pta_status"])
 
     return render_template(
         "smart_finder.html",
@@ -768,7 +805,7 @@ def product(slug):
 
     # Product
     product_row = conn.execute("""
-        SELECT * FROM products WHERE slug = ?
+        SELECT * FROM listed WHERE slug = ?
     """, (slug,)).fetchone()
 
     if not product_row:
@@ -785,7 +822,7 @@ def product(slug):
     # Offers with retailer info
     offers = conn.execute("""
         SELECT o.*, r.name AS retailer_name, r.slug AS retailer_slug, r.domain
-        FROM offers o
+        FROM eligible o
         JOIN retailers r ON o.retailer_id = r.id
         WHERE o.product_id = ?
         ORDER BY o.in_stock DESC,
@@ -793,31 +830,23 @@ def product(slug):
                  o.price ASC
     """, (product["id"], product.get("price_pta_status"))).fetchall()
 
-    # Check if any price is stale (> 1 hour)
+    selected=request.args.get("pta",product["price_pta_status"])
+    if selected not in PTA_PRIORITY:
+        selected=product["price_pta_status"]
+    summary=summarize_offers([dict(o) for o in offers],selected)
+    product.update({k:v for k,v in summary.items() if k!="offers"})
+    product["exact_variant"]=bool(summary["offers"]) and all(o["evidence"]=="exact" for o in summary["offers"])
+    # Offer a manual refresh without creating an unprocessed job on every page view.
     stale_threshold = datetime.now(timezone.utc) - timedelta(hours=1)
-    has_stale = any(
-        parse_timestamp(o["last_checked"]) < stale_threshold
-        for o in offers if o["last_checked"]
-    )
-
-    # Queue refresh if stale and not recently refreshed
-    if has_stale:
-        recent_job = conn.execute("""
-            SELECT * FROM jobs
-            WHERE product_id = ? AND status = 'pending'
-              AND created_at > datetime('now', '-45 minutes')
-            LIMIT 1
-        """, (product["id"],)).fetchone()
-        if not recent_job:
-            conn.execute("INSERT INTO jobs (product_id, status) VALUES (?, 'pending')", (product["id"],))
-            conn.commit()
+    has_stale = any(parse_timestamp(o["last_checked"] or o["scraped_at"]) < stale_threshold
+                    for o in offers if o["pta_status"] == selected)
 
     # Price history for chart (last 30 days)
     history = conn.execute("""
         SELECT ph.*, r.name AS retailer_name, r.slug AS retailer_slug
-        FROM price_history ph
+        FROM verified_history ph
         JOIN retailers r ON ph.retailer_id = r.id
-        WHERE ph.product_id = ? AND ph.date >= date('now', '-30 days')
+        WHERE ph.product_id = ? AND ph.date BETWEEN date('now','+5 hours','-29 days') AND date('now','+5 hours')
           AND COALESCE(NULLIF(ph.pta_status, ''), 'unknown') = ?
         ORDER BY ph.date ASC
     """, (product["id"], product.get("price_pta_status"))).fetchall()
@@ -828,7 +857,7 @@ def product(slug):
     similar = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url, p.lowest_price,
                p.price_pta_status, p.price_offer_count
-        FROM products p
+        FROM listed p
         WHERE {PRICED_PRODUCT_SQL} AND p.brand = ? AND p.id != ?
           AND p.price_pta_status = ?
         ORDER BY ABS(p.lowest_price - ?) ASC
@@ -855,7 +884,7 @@ def product(slug):
         comparison_select = f"""
             SELECT p.id, p.title, p.brand, p.slug, p.lowest_price,
                    p.price_pta_status, p.price_offer_count
-            FROM products p
+            FROM listed p
             WHERE {{where_sql}}
         """
         previous_product = conn.execute(
@@ -881,6 +910,9 @@ def product(slug):
             "compare", slug_a=item["slug_a"], slug_b=item["slug_b"]
         )
     alternative = comparison["primary"]
+    other_variants=family_links(conn,product["id"])
+    store_breakdown=[(status,len({o["retailer_id"] for o in offers if o["pta_status"]==status}))
+                     for status in PTA_PRIORITY if any(o["pta_status"]==status for o in offers)]
 
     conn.close()
     g.pop("_database", None)
@@ -897,6 +929,13 @@ def product(slug):
             "price": h["price"],
         })
 
+    if history_rows:
+        start=datetime.fromisoformat(history_rows[0]["date"]).date()
+        end=datetime.fromisoformat(history_rows[-1]["date"]).date()
+        days=[(start+timedelta(days=i)).isoformat() for i in range((end-start).days+1)]
+        for name,points in history_by_retailer.items():
+            daily={point["date"]:point["price"] for point in points}
+            history_by_retailer[name]=[{"date":day,"price":daily.get(day)} for day in days]
     offer_dicts = annotate_offers(
         [dict(o) for o in offers], product.get("price_pta_status")
     )
@@ -907,10 +946,11 @@ def product(slug):
     faqs = build_product_faqs(product, specifications, offer_dicts, history_rows)
     return render_template(
         "product.html",
-        product=product,
+        product=product, other_variants=other_variants, store_breakdown=store_breakdown,
         offers=offer_dicts,
         similar=[dict(s) for s in similar],
-        history_json=json.dumps(history_by_retailer),
+        stats30=build_price_history_context(history_rows,product["lowest_price"]),
+        history_data=history_by_retailer, history_json=json.dumps(history_by_retailer),
         has_stale=has_stale,
         store_count=store_count,
         primary_offer=primary_offer,
@@ -932,13 +972,13 @@ def compare(slug_a, slug_b):
     canonical_a, canonical_b = sorted((slug_a, slug_b))
     if (slug_a, slug_b) != (canonical_a, canonical_b):
         return redirect(url_for(
-            "compare", slug_a=canonical_a, slug_b=canonical_b
+            "compare", slug_a=canonical_a, slug_b=canonical_b, pta=request.args.get("pta")
         ), code=301)
 
     conn = get_db_conn()
     rows = conn.execute(f"""
-        SELECT p.* FROM products p
-        WHERE p.slug IN (?, ?) AND {PRICED_PRODUCT_SQL}
+        SELECT p.* FROM listed p
+        WHERE p.slug IN (?, ?)
         ORDER BY CASE WHEN p.slug = ? THEN 0 ELSE 1 END
     """, (canonical_a, canonical_b, canonical_a)).fetchall()
 
@@ -955,7 +995,7 @@ def compare(slug_a, slug_b):
     for p in products:
         offers = conn.execute("""
             SELECT o.*, r.name AS retailer_name, r.slug AS retailer_slug
-            FROM offers o
+            FROM eligible o
             JOIN retailers r ON o.retailer_id = r.id
             WHERE o.product_id = ?
             ORDER BY o.in_stock DESC, o.price ASC
@@ -966,10 +1006,17 @@ def compare(slug_a, slug_b):
             for offer in available_offers(product_offers[p["id"]])
         })
 
+    if request.method=="GET" and conn.execute("SELECT 1 FROM sqlite_master WHERE name='comparison_counts'").fetchone():
+        conn.executemany("""INSERT INTO comparison_counts(product_id,views) VALUES(?,1)
+            ON CONFLICT(product_id) DO UPDATE SET views=views+1""",[(p["id"],) for p in products])
+        conn.commit()
     common_statuses = set.intersection(*status_sets)
     comparison_status = next(
         (status for status in PTA_PRIORITY if status in common_statuses), None
     )
+    if request.args.get("pta") in PTA_PRIORITY:
+        selected=request.args["pta"]
+        comparison_status=selected if selected in common_statuses else None
     for p in products:
         if comparison_status:
             summary = summarize_offers(product_offers[p["id"]], comparison_status)
@@ -979,6 +1026,7 @@ def compare(slug_a, slug_b):
                 "price_pta_status": "unknown", "price_offer_count": 0, "offers": [],
             }
         p.update({key: value for key, value in summary.items() if key != "offers"})
+        p["exact_variant"]=bool(summary["offers"]) and all(o["evidence"]=="exact" for o in summary["offers"])
         p["offers"] = annotate_offers(summary["offers"], comparison_status)
 
     conn.close()
@@ -999,8 +1047,8 @@ def brand_page(brand):
 
     products = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url,
-               p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count, p.storage, p.ram
-        FROM products p
+               p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count, p.storage, p.ram, p.specs_json, p.exact_variant
+        FROM listed p
         WHERE p.brand = ? AND {PRICED_PRODUCT_SQL}
     """, (brand,)).fetchall()
     products = enrich_products_with_images([dict(r) for r in products])
@@ -1009,6 +1057,8 @@ def brand_page(brand):
     conn.close()
     g.pop("_database", None)
 
+    if not products:
+        abort(404)
     return render_template("brand.html", brand=brand, products=products)
 
 
@@ -1017,11 +1067,27 @@ def brand_page(brand):
 # ---------------------------------------------------------------------------
 
 def model_filter(query):
-    tokens = re.findall(r"[^_\W]+", query.lower())[:12]
+    tokens = re.findall(r"[^_\W]+", query.lower().replace("+"," plus "))[:12]
     if not tokens:
         return "0", []
     field = "lower(replace(replace(p.brand || ' ' || p.title,' ',''),'-',''))"
-    return " AND ".join([field + " LIKE ?"] * len(tokens)), ["%" + t + "%" for t in tokens]
+    clauses=[field+" LIKE ?"]*len(tokens)
+    values=["%"+t+"%" for t in tokens]
+    model=model_terms(query)
+    if model:
+        get_db_conn().create_function("model_terms",1,model_terms,deterministic=True)
+        clauses.append("model_terms(p.title)=?")
+        values.append(model)
+    return " AND ".join(clauses),values
+
+
+@app.after_request
+def cache_policy(response):
+    if request.endpoint in {"saved_phones","smart_finder","search","search_suggestions","refresh_price"}:
+        response.headers["Cache-Control"]="private, no-store"
+    if request.endpoint in {"search","search_suggestions","saved_phones"} or (request.args and request.endpoint in {"smart_finder","choose_compare","category","home"}) or (request.endpoint=="buying_page" and app.config.get("PREVIEW_BUYING_PAGES")):
+        response.headers["X-Robots-Tag"]="noindex, follow"
+    return response
 
 
 @app.get("/api/saved-phones")
@@ -1031,31 +1097,37 @@ def saved_phones():
         return jsonify([])
     marks = ",".join("?" for _ in ids)
     rows = get_db_conn().execute(f"""
-        SELECT p.id,p.title,p.slug,o.pta_status,MIN(o.price) AS price
-        FROM products p JOIN offers o ON p.id=o.product_id
+        SELECT p.id,p.title,p.slug,o.pta_status,MIN(o.price) AS price,MIN(o.evidence='exact') AS exact_variant
+        FROM listed p JOIN eligible o ON p.id=o.product_id
         WHERE p.id IN ({marks}) AND o.in_stock=1 AND o.price>0
           AND o.pta_status IN ('approved','non_pta')
         GROUP BY p.id,o.pta_status
     """,ids).fetchall()
-    return jsonify([dict(r) for r in rows])
+    payload=[dict(r) for r in rows]
+    if request.args.get("evidence")!="1":
+        for item in payload:
+            item.pop("exact_variant",None)
+    return jsonify(payload)
 
 
 @app.route("/compare")
 def choose_compare():
     conn = get_db_conn()
-    items = conn.execute(f"""SELECT p.slug,p.title FROM products p
+    items = conn.execute(f"""SELECT p.slug,p.title FROM listed p
         WHERE {PRICED_PRODUCT_SQL} ORDER BY p.view_count DESC,p.title""").fetchall()
     selected = []
     for key in ("first", "second"):
         term = request.args.get(key,"").strip()
         match = next((p for p in items if term in (p["slug"],p["title"])),None)
         if not match and term:
-            match = next((p for p in items if term.lower() in p["title"].lower()),None)
+            matches=[p for p in items if term.lower() in p["title"].lower()
+                     and (not model_terms(term) or model_terms(p["title"])==model_terms(term))]
+            match=matches[0] if len(matches)==1 else None
         selected.append(match["slug"] if match else "")
     if all(selected) and selected[0]!=selected[1] and request.args.get("go")=="1":
         a,b = sorted(selected)
-        return redirect(url_for("compare",slug_a=a,slug_b=b))
-    return render_template("choose_compare.html",items=items,selected=selected,
+        return redirect(url_for("compare",slug_a=a,slug_b=b,pta=request.args.get("pta")))
+    return render_template("choose_compare.html",items=items,selected=selected,terms=[request.args.get(k,"") for k in ("first","second")],
                            invalid=request.args.get("go") == "1")
 
 
@@ -1065,24 +1137,22 @@ def search():
     if not q or len(q) < 2:
         return render_template("search_results.html", q=q, results=[])
 
-    conn = get_db_conn()
-
-    if re.search(r"\b(?:under|below|budget|hazar|hazaar|lakhs?|lacs?)\b|\d\s*k\b", q, re.I):
-        needs = re.sub(r"(?<=\d)\s*haza{1,2}r\b", "k", q, flags=re.I)
-        return redirect(url_for("smart_finder", needs=needs, submitted=1))
     pair = re.split(r"\s+(?:vs\.?|versus)\s+", q, maxsplit=1, flags=re.I)
     if len(pair)==2:
         return redirect(url_for("choose_compare", first=pair[0], second=pair[1]))
+    if re.search(r"\b\d{1,2}\s*/\s*\d{2,4}\b",q) or any(v is not None for v in money_bounds(q)) or re.search(r"\b(camera|battery|gaming|value|display|non[- ]?pta|pta approved|ram|storage|acha|achi)\b",q,re.I):
+        return redirect(url_for("smart_finder",needs=q,find=1))
+    conn=get_db_conn()
     where_sql, params = model_filter(q)
 
     results = conn.execute(f"""
         SELECT DISTINCT p.id, p.title, p.brand, p.slug, p.image_url,
-                        p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count, p.storage, p.ram
-        FROM products p
+                        p.lowest_price, p.highest_price, p.price_pta_status, p.price_offer_count, p.storage, p.ram, p.specs_json, p.exact_variant
+        FROM listed p
         WHERE {PRICED_PRODUCT_SQL} AND ({where_sql})
         ORDER BY
             CASE WHEN p.title LIKE ? THEN 0 ELSE 1 END,
-            p.view_count DESC,
+            (p.exact_variant AND p.price_offer_count>=2) DESC, p.view_count DESC,
             p.created_at DESC
         LIMIT 30
     """, params + [f"%{q}%"]).fetchall()
@@ -1103,18 +1173,20 @@ def search_suggestions():
     q = request.args.get("q", "").strip()
     if not q or len(q) < 2:
         return ""
+    if re.search(r"\b\d{1,2}\s*/\s*\d{2,4}\b",q) or any(v is not None for v in money_bounds(q)) or re.search(r"\b(camera|battery|gaming|storage|ram|vs|versus)\b",q,re.I):
+        return render_template("partials/search_suggestions.html",guided=True,q=q,results=[])
 
     conn = get_db_conn()
 
     where_sql, params = model_filter(q)
     results = conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.image_url, p.lowest_price,
-               p.price_pta_status, p.price_offer_count, p.storage
-        FROM products p
+               p.price_pta_status, p.price_offer_count, p.storage,p.ram,p.specs_json,p.exact_variant
+        FROM listed p
         WHERE {PRICED_PRODUCT_SQL} AND ({where_sql})
         ORDER BY
             CASE WHEN p.title LIKE ? THEN 0 ELSE 1 END,
-            p.view_count DESC
+            (p.exact_variant AND p.price_offer_count>=2) DESC, p.view_count DESC
         LIMIT 8
     """, params + [f"%{q}%"]).fetchall()
     results = enrich_products_with_images([dict(r) for r in results])
@@ -1133,6 +1205,7 @@ def search_suggestions():
 def refresh_price(product_id):
     """Trigger or poll for a price refresh."""
     from scrapers.utils import check_price as _check_price
+    from matching import family_key
 
     conn = get_db_conn()
 
@@ -1159,16 +1232,51 @@ def refresh_price(product_id):
     """, (product_id, refresh_window)).fetchone()
 
     if not recent_job:
+        successful = 0
         image_result = None
+        # A price on a shared product URL may be for another memory option.
+        # Refresh the specific comparison from both source pages as one unit.
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name='detail_pairs'").fetchone():
+            detail_ids={r[0] for r in conn.execute("SELECT offer_id FROM detail_pairs WHERE product_id=?",(product_id,))}
+            if detail_ids:
+                from live_variants import refresh
+                detail_urls={r[0] for r in conn.execute("SELECT raw_url FROM detail_pairs WHERE product_id=?",(product_id,))}
+                outcome=refresh(conn,product_id=product_id)
+                successful=outcome["pages"]
+                offers=[o for o in offers if o["id"] not in detail_ids and o["url"] not in detail_urls]
         for offer in offers:
             slug = offer["retailer_slug"]
             url = offer["url"]
             try:
+                if slug=="telex" and "variant=" in url:
+                    # Collection JSON selects the SKU. The HTML endpoint can quote its default option.
+                    continue
                 result = _check_price(slug, url)
-                if result.get("error") or not result.get("price"):
+                if not result or result.get("error"):
+                    continue
+                # A string such as "false" must not become a truthy SQLite stock value.
+                if type(result.get("in_stock",True)) is not bool:
+                    continue
+                if result.get("in_stock") is False:
+                    conn.execute("UPDATE offers SET in_stock=0,last_checked=CURRENT_TIMESTAMP WHERE id=?",(offer["id"],))
+                    successful+=1
+                    continue
+                if result.get("title"):
+                    if not family_key(offer["title"]) or family_key(offer["title"])!=family_key(result["title"]):
+                        continue
+                    before,after=memory(offer["title"]),memory(result["title"])
+                    if any(a and a!=b for a,b in zip(before,after)) or qualifiers(offer["title"])!=qualifiers(result["title"]):
+                        continue
+                else:
+                    continue
+                if type(result.get("price")) is not int or not 500 <= result["price"] <= 5000000:
                     continue
                 offer_title = result.get("title") or offer["title"]
-                pta_status = classify_pta_status(offer_title, offer["retailer_slug"])
+                if inspect_offer(offer_title,product["title"],product["ram"],product["storage"],classify_condition(offer_title),url) not in {"family","exact"}:
+                    continue
+                pta_status=claim(offer_title,slug,url,result.get("pta_status",""))[0]
+                if offer["pta_status"]=="non_pta" and pta_status!="non_pta":
+                    continue
                 conn.execute("""
                     UPDATE offers
                     SET price = ?, in_stock = ?, last_checked = CURRENT_TIMESTAMP,
@@ -1178,10 +1286,32 @@ def refresh_price(product_id):
                       result.get("title"), pta_status,
                       classify_warranty(offer_title), classify_condition(offer_title),
                       offer["id"]))
+                # Preserve vendor identifiers on an unchanged SKU. Never reuse an
+                # earlier PTA declaration as proof for a newly refreshed price.
+                prior=conn.execute("""SELECT evidence_json FROM listing_evidence
+                    WHERE offer_id=? AND raw_title=? AND raw_url=? AND datetime(checked)=datetime(?)""",
+                    (offer["id"],offer["title"],url,offer["last_checked"])).fetchone()
+                try:
+                    metadata=json.loads(prior[0]) if prior else {}
+                except (ValueError,TypeError):
+                    metadata={}
+                if not isinstance(metadata,dict):
+                    metadata={}
+                metadata.update(pta_status=result.get("pta_status",""),
+                                pta_source=claim(offer_title,slug,url,result.get("pta_status",""))[1])
+                conn.execute("""INSERT OR REPLACE INTO listing_evidence
+                    (offer_id,raw_title,raw_url,evidence_json,checked)
+                    SELECT id,title,url,?,last_checked FROM offers WHERE id=?""",
+                    (json.dumps(metadata),offer["id"]))
+                successful += 1
+                if not result.get("in_stock",True):
+                    continue
+                from observations import observe
+                observe(conn, offer["id"])
                 conn.execute("""
                     INSERT INTO price_history
                         (product_id, retailer_id, offer_id, pta_status, price, date)
-                    VALUES (?, ?, ?, ?, ?, date('now'))
+                    VALUES (?, ?, ?, ?, ?, date('now','+5 hours'))
                     ON CONFLICT(product_id, retailer_id, date) DO UPDATE SET
                         offer_id = excluded.offer_id,
                         pta_status = excluded.pta_status,
@@ -1190,12 +1320,12 @@ def refresh_price(product_id):
                 if image_result is None and result.get("image_url"):
                     image_result = (offer, result)
             except Exception as e:
-                print(f"Refresh failed for {slug}: {e}")
+                app.logger.warning("Refresh failed for %s (%s)",slug,type(e).__name__)
 
         conn.execute("""
             INSERT INTO jobs (product_id, status, completed_at)
-            VALUES (?, 'completed', CURRENT_TIMESTAMP)
-        """, (product_id,))
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+        """, (product_id,"completed" if successful else "failed"))
         conn.commit()
         _update_product_prices(conn, product_id)
 
@@ -1214,10 +1344,13 @@ def refresh_price(product_id):
             """, (result["image_url"], product_id))
             conn.commit()
 
-    product = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    if not recent_job and successful and request.headers.get("HX-Request")=="true":
+        return "",200,{"HX-Refresh":"true"}
+    prepare(conn)
+    product = conn.execute("SELECT * FROM listed WHERE id = ?", (product_id,)).fetchone()
     offers = conn.execute("""
         SELECT o.*, r.name AS retailer_name, r.slug AS retailer_slug, r.domain
-        FROM offers o
+        FROM eligible o
         JOIN retailers r ON o.retailer_id = r.id
         WHERE o.product_id = ?
         ORDER BY o.in_stock DESC,
@@ -1228,10 +1361,13 @@ def refresh_price(product_id):
     conn.close()
     g.pop("_database", None)
 
-    offer_dicts = annotate_offers([dict(o) for o in offers], product["price_pta_status"])
+    status=request.args.get("pta",product["price_pta_status"])
+    if status not in PTA_PRIORITY:
+        status=product["price_pta_status"]
+    offer_dicts = annotate_offers([dict(o) for o in offers], status)
     return render_template(
         "partials/price_table.html", offers=offer_dicts,
-        price_pta_status=product["price_pta_status"],
+        price_pta_status=status,
     )
 
 
@@ -1249,7 +1385,7 @@ def sitemap():
     conn = get_db_conn()
     rows = [dict(row) for row in conn.execute(f"""
         SELECT p.id, p.title, p.brand, p.slug, p.lowest_price, p.price_pta_status, p.updated_at
-        FROM products p
+        FROM listed p
         WHERE {PRICED_PRODUCT_SQL}
         ORDER BY p.brand, p.lowest_price, p.slug
     """).fetchall()]
@@ -1267,11 +1403,15 @@ def sitemap():
 
     for path in (
         url_for("home"), url_for("smart_finder"), url_for("choose_compare"),
-        *CATALOGUE_PATHS.values(), url_for("guides"), url_for("redmi_13_camera_review"),
+        *CATALOGUE_PATHS.values(), url_for("guides"), url_for("reviews"),
+        *(url_for("review", slug=review["slug"]) for review in REVIEWS),
         url_for("about"), url_for("contact"), url_for("privacy"),
     ):
         add_entry(path)
 
+    for slug in sorted(app.config["BUYING_PAGES"]):
+        if len(buying_data(get_db_conn(),slug)[3])>=2:
+            add_entry(url_for("buying_page",slug=slug))
     by_brand = {}
     by_segment = {}
     for row in rows:
@@ -1331,14 +1471,59 @@ def health():
         return jsonify(status="unavailable"), 503
 
 
+def buying_data(conn, slug):
+    heading, focus, ceiling, brand, introduction = PAGES[slug]
+    args = MultiDict({"find":"1","priorities":focus,"needs":f"Under Rs {ceiling-1}",
+                      "brand":brand,"pta":"approved","use":"everyday"})
+    phones=recommend(conn,parse_preferences(args))["all"]
+    return heading,introduction,args,phones
+
+
+@app.get("/guides/<slug>")
+def buying_page(slug):
+    if slug not in PAGES or (slug not in app.config["BUYING_PAGES"] and not app.config.get("PREVIEW_BUYING_PAGES")):
+        abort(404)
+    conn=get_db_conn()
+    heading,introduction,args,phones=buying_data(conn,slug)
+    if len(phones)<2:
+        abort(404)
+    enrich_products_with_images(phones)
+    for i,p in enumerate(phones):
+        a,b=sorted((phones[1 if i==0 else 0]["slug"],p["slug"]))
+        p["compare_url"]=url_for("compare",slug_a=a,slug_b=b,pta="approved")
+        p["compare_label"]="Compare with #2" if not i else "Compare with #1"
+    updated=conn.execute("SELECT MAX(datetime(COALESCE(last_checked,scraped_at))) FROM eligible WHERE pta_status='approved' AND product_id IN ("+
+                         ",".join("?" for p in phones)+")",[p["id"] for p in phones]).fetchone()[0]
+    listing={"@context":"https://schema.org","@type":"ItemList","itemListElement":[
+        {"@type":"ListItem","position":i+1,"name":p["title"],"url":absolute_url(url_for("product",slug=p["slug"]))}
+        for i,p in enumerate(phones)]}
+    return render_template("buying_page.html",heading=heading,introduction=introduction,
+                           finder=url_for("smart_finder",**args),phones=phones,updated=format_pkt_timestamp(updated),
+                           listing=listing)
+
+
 @app.route("/guides")
 def guides():
-    return render_template("guides.html")
+    links=[(key,PAGES[key][0]) for key in sorted(app.config["BUYING_PAGES"]) if len(buying_data(get_db_conn(),key)[3])>=2]
+    return render_template("guides.html",buying_links=links)
 
 
-@app.route("/guides/redmi-13-camera-review-pakistan-under-50000")
+@app.get("/picks/reviews")
+def reviews():
+    return render_template("reviews.html")
+
+
+@app.get("/picks/reviews/<slug>")
+def review(slug):
+    entry = REVIEW_BY_SLUG.get(slug)
+    if entry is None:
+        abort(404)
+    return render_template(entry["template"], review=entry)
+
+
+@app.get("/guides/redmi-13-camera-review-pakistan-under-50000")
 def redmi_13_camera_review():
-    return render_template("guide_redmi_13.html")
+    return redirect(url_for("review", slug="redmi-13-camera-review-pakistan-under-50000"), code=301)
 
 
 @app.route("/about")

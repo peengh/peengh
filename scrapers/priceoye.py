@@ -68,6 +68,13 @@ def check_price(product_url):
                 stock_el and re.search(r'out of stock|sold out', stock_el.get_text(), re.I)
             )
 
+        if any("window.product_data" in script.text for script in soup.select("script")):
+            from .detail_quotes import priceoye
+            options = priceoye(soup, product_url)
+            in_stock = bool(options)
+            if options and not any(row["price"] == price for row in options):
+                return {"error": "No stocked option at displayed price", "url": product_url}
+
         image_url = data.get("image", "")
         if isinstance(image_url, list):
             image_url = image_url[0] if image_url else ""
@@ -122,6 +129,7 @@ def _scrape_paginated():
 
     for cat_slug, cat_name in categories:
         page = 1
+        seen = set()
         empty_pages = 0
         max_empty = 2  # Stop after 2 consecutive empty pages
 
@@ -136,17 +144,16 @@ def _scrape_paginated():
                 products = _extract_products_from_soup(soup)
 
                 if products:
+                    urls = {item["url"] for item in products}
+                    if not urls - seen:
+                        break
+                    seen.update(urls)
                     print(f"  [PriceOye]   Page {page}: {len(products)} products")
                     all_results.extend(products)
                     empty_pages = 0
                 else:
                     print(f"  [PriceOye]   Page {page}: 0 products")
                     empty_pages += 1
-
-                # Safety limit
-                if page >= 15:
-                    print(f"  [PriceOye]   Reached max page limit (15)")
-                    break
 
                 page += 1
 
@@ -305,8 +312,10 @@ def _extract_products_from_soup(soup):
                     image = BASE_URL + image
                 image = re.sub(r"-100x100(?=\.[a-z]+$)", "-500x500", image, flags=re.I)
 
+            in_stock = not re.search(r"out of stock|sold out|coming soon|unavailable",card.get_text(" ",strip=True),re.I)
             if not is_usable_product_image(image) and product_url:
                 details = check_price(product_url)
+                in_stock = in_stock and details.get("in_stock",True)
                 detail_image = details.get("image_url", "")
                 if is_usable_product_image(detail_image):
                     image = detail_image
@@ -314,7 +323,7 @@ def _extract_products_from_soup(soup):
             brand = _extract_brand(title)
             results.append({"title": title, "price": price, "url": product_url,
                            "image": image, "storage": parse_storage(title),
-                           "ram": parse_ram(title), "in_stock": True})
+                           "ram": parse_ram(title), "in_stock": bool(in_stock)})
             if image:
                 save_scraped_image(brand=brand, title=title, image_url=image,
                                   source="priceoye", source_url=product_url)

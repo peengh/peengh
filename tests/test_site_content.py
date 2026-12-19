@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 
 from bs4 import BeautifulSoup
@@ -6,12 +7,41 @@ from flask import render_template
 
 from app import app, format_pkt_timestamp
 from database import get_db
-from smart_finder import BUDGET_OPTIONS
+from smart_finder import BUDGET_OPTIONS, PRIORITY_OPTIONS
+from reviews import REVIEWS
 
 
-class HomepageContentTests(unittest.TestCase):
+class CataloguePageTests(unittest.TestCase):
+    """Keep the original raw-offer assertions independent of real listing expiry."""
     def setUp(self):
+        import tempfile
+        from pathlib import Path
+        import database
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db = patch.object(database,"DATABASE",str(Path(tmp.name)/"catalogue.db"))
+        db.start()
+        self.addCleanup(db.stop)
+        database.init_db()
+        conn = get_db()
+        self.addCleanup(conn.close)
+        for retailer in range(1,4):
+            conn.execute("INSERT INTO retailers(id,slug,name,domain) VALUES(?,?,?,?)",
+                (retailer, f"store{retailer}", f"Store {retailer}", f"store{retailer}.example"))
+        for i in range(1,10):
+            name=f"Samsung Galaxy A{40+i}"
+            conn.execute("""INSERT INTO products(id,title,brand,slug,match_key,ram,storage,camera,battery,display)
+                VALUES(?,?,'Samsung',?,?,'8GB','256GB','50MP OIS','5000mAh','AMOLED 120Hz')""",
+                (i,name,f"galaxy-a{40+i}",str(i)))
+            for retailer in range(1,4):
+                conn.execute("""INSERT INTO offers(product_id,retailer_id,title,price,url,in_stock,condition,pta_status)
+                    VALUES (?,?,?,?,?,1,'new','approved')""",(i,retailer,name+" 8/256 PTA Approved New",i*35000+retailer*1000,
+                    f"https://store{retailer}.example/phone/{i}"))
+        conn.commit()
         self.client = app.test_client()
+
+
+class HomepageContentTests(CataloguePageTests):
 
     def test_most_compared_label_and_pkt_freshness(self):
         response = self.client.get("/")
@@ -40,8 +70,9 @@ class HomepageContentTests(unittest.TestCase):
         self.assertIsNotNone(soup.select_one('footer a[href="/contact"]'))
         actions = soup.select("#picks .pick-actions > *")
         self.assertEqual([a.get_text(" ", strip=True) for a in actions],
-                         ["Buying Guides", "Saved", "More filters →"])
+                         ["Reviews", "Saved", "More filters →"])
 
+    @patch.dict(app.config, MIN_PICK_STORES=3)
     def test_featured_trending_and_picks_have_three_approved_stores(self):
         soup = BeautifulSoup(self.client.get("/").get_data(as_text=True), "html.parser")
         links = soup.select('.home-pick-card a[href^="/mobiles/"], '
@@ -64,7 +95,7 @@ class HomepageContentTests(unittest.TestCase):
 
     def test_all_homepage_focus_and_budget_combinations(self):
         budgets = [None] + [amount for amount, _label in BUDGET_OPTIONS]
-        for focus in ("camera", "performance", "battery", "value"):
+        for focus in PRIORITY_OPTIONS:
             for budget in budgets:
                 with self.subTest(focus=focus, budget=budget):
                     response = self.client.get("/", query_string={"focus": focus, "budget": budget})
@@ -76,10 +107,19 @@ class HomepageContentTests(unittest.TestCase):
         self.assertNotIn("TeleX", description)
         self.assertNotIn("Mega.pk", description)
 
+    def test_reviews_remain_on_homepage_when_no_phones_match(self):
+        response = self.client.get("/", query_string={"focus": "camera", "budget": 30000})
+        soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+        self.assertIn("No current PTA-approved listings match these filters", soup.get_text(" ", strip=True))
+        cards = soup.select("#picks .home-review-shelf .home-gap-card")
+        self.assertEqual(len(cards), len(REVIEWS))
+        for review in REVIEWS:
+            self.assertIn(f'/picks/reviews/{review["slug"]}', {card["href"] for card in cards})
 
-class ComparisonAndSavedPhoneTests(unittest.TestCase):
+
+class ComparisonAndSavedPhoneTests(CataloguePageTests):
     def setUp(self):
-        self.client = app.test_client()
+        super().setUp()
         soup = BeautifulSoup(self.client.get("/compare").get_data(as_text=True), "html.parser")
         self.slugs = [option["value"] for option in soup.select('select[name="first"] option[value]') if option["value"]][:2]
         self.assertEqual(len(self.slugs), 2)
@@ -144,7 +184,7 @@ class GuideAndBrandContentTests(unittest.TestCase):
         self.client = app.test_client()
 
     def test_review_has_seo_metadata_without_displaying_seo_fields(self):
-        response = self.client.get("/guides/redmi-13-camera-review-pakistan-under-50000")
+        response = self.client.get("/picks/reviews/redmi-13-camera-review-pakistan-under-50000")
         self.assertEqual(response.status_code, 200)
         soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
         self.assertEqual(soup.title.string, "Best Camera Phone Under Rs 50,000 in Pakistan | Redmi 13")
@@ -158,10 +198,40 @@ class GuideAndBrandContentTests(unittest.TestCase):
         self.assertEqual(len(soup.select("article figure img")), 2)
         self.assertIn("CC BY-SA 4.0", body)
 
-    def test_review_is_linked_from_guides_and_sitemap(self):
-        path = "/guides/redmi-13-camera-review-pakistan-under-50000"
-        self.assertIn(path, self.client.get("/guides").get_data(as_text=True))
-        self.assertIn(path, self.client.get("/sitemap.xml").get_data(as_text=True))
+    def test_battery_review_preserves_evidence_and_excludes_publishing_notes(self):
+        path = "/picks/reviews/redmi-15c-4g-vs-sego-epic-vs-dcode-cygnal-ultra-battery-life"
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+        self.assertEqual(soup.title.string, "Redmi 15C 4G vs Sego Epic vs Dcode Cygnal Ultra Battery Life")
+        self.assertEqual(len(soup.select("article table")), 2)
+        body = soup.body.get_text(" ", strip=True)
+        for text in ("20 hours and 57 minutes", "three-way race remains open", "We didn’t test the phones ourselves"):
+            self.assertIn(text, body)
+        for text in ("SEO title", "Publish checklist", "Image brief"):
+            self.assertNotIn(text, body)
+        for link in soup.select('article a[href^="http"]'):
+            self.assertEqual(link.get("target"), "_blank")
+            self.assertIn("noopener", link.get("rel", []))
+        finder = soup.select_one('article a[href^="/smart-finder"]')
+        self.assertIsNotNone(finder)
+        self.assertIn("priorities=battery", finder["href"])
+
+    def test_reviews_are_in_picks_and_sitemap_but_not_buying_guides(self):
+        index = self.client.get("/picks/reviews").get_data(as_text=True)
+        guides = self.client.get("/guides").get_data(as_text=True)
+        sitemap = self.client.get("/sitemap.xml").get_data(as_text=True)
+        self.assertIn("/picks/reviews</loc>", sitemap)
+        for review in REVIEWS:
+            path = f'/picks/reviews/{review["slug"]}'
+            with self.subTest(path=path):
+                self.assertIn(path, index)
+                self.assertIn(path, sitemap)
+                self.assertNotIn(path, guides)
+        legacy = self.client.get("/guides/redmi-13-camera-review-pakistan-under-50000")
+        self.assertEqual(legacy.status_code, 301)
+        self.assertTrue(legacy.location.endswith("/picks/reviews/redmi-13-camera-review-pakistan-under-50000"))
+        self.assertNotIn("/guides/redmi-13-camera-review-pakistan-under-50000</loc>", sitemap)
 
     def test_urdu_branding_and_about_copy(self):
         about = self.client.get("/about").get_data(as_text=True)

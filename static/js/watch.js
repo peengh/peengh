@@ -54,7 +54,7 @@
     list.replaceChildren();
     status.textContent = rows.length ? 'Checking offers…' : 'Choose Save on a phone to track it here.';
     if (!rows.length) return;
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({evidence:'1'});
     rows.forEach(r => params.append('id',r.id));
     let prices = [];
     try {
@@ -71,10 +71,14 @@
       const current = prices.find(p => same(row,{id:p.id,pta:p.pta_status}));
       const block = element(list,'article','');
       const link = element(block,current?'a':'b',current?.title || row.name,'home-gap-title');
-      if (current) link.href = '/mobiles/' + encodeURIComponent(current.slug);
+      if (current) {
+        link.href = '/mobiles/' + encodeURIComponent(current.slug) + '?pta=' + row.pta;
+        const compare = element(block,'a','Compare phones →','trend-link');
+        compare.href = '/compare?first=' + encodeURIComponent(current.slug) + '&pta=' + row.pta;
+      }
       element(block,'p',(row.pta==='approved'?'PTA approved':'Non-PTA') + ' · ' +
-        (current ? money(current.price) : 'Price unavailable'));
-      if (current && row.target && current.price<=row.target)
+        (current ? (current.exact_variant ? '' : 'From ') + money(current.price) : 'Price unavailable'));
+      if (current && current.exact_variant && row.target && current.price<=row.target)
         element(block,'strong','Target reached','home-price');
       const form = element(block,'form','','budget-row');
       const label = element(form,'label','Target price in Rs ');

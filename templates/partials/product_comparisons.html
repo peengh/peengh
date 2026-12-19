@@ -10,7 +10,7 @@
       Current price: Rs {{ "{:,}".format(comparison.primary.lowest_price) }}
       · {% if comparison.primary.price_difference %}Price difference: Rs {{ "{:,}".format(comparison.primary.price_difference) }}{% else %}Same starting price{% endif %}
     </p>
-    <a href="{{ comparison.primary.compare_url }}" class="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold text-peengh-teal hover:underline tap-target">
+    <a href="{{ comparison.primary.compare_url }}?pta={{ product.price_pta_status }}" class="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold text-peengh-teal hover:underline tap-target">
       {{ product.title }} vs {{ comparison.primary.title }} <span aria-hidden="true">→</span>
     </a>
   </div>
@@ -24,7 +24,7 @@
         <p class="text-sm font-medium text-gray-800">{{ item.title }}</p>
         <p class="text-xs text-gray-500 mt-0.5">Rs {{ "{:,}".format(item.lowest_price) }} · {% if item.price_difference %}Rs {{ "{:,}".format(item.price_difference) }} difference{% else %}Same starting price{% endif %}</p>
       </div>
-      <a href="{{ item.compare_url }}" class="text-sm font-semibold text-peengh-teal hover:underline tap-target" aria-label="Compare {{ product.title }} with {{ item.title }}">Compare phones →</a>
+      <a href="{{ item.compare_url }}?pta={{ product.price_pta_status }}" class="text-sm font-semibold text-peengh-teal hover:underline tap-target" aria-label="Compare {{ product.title }} with {{ item.title }}">Compare phones →</a>
     </div>
     {% endfor %}
   </div>
