@@ -1,5 +1,16 @@
 REVIEWS = (
     {
+        "slug": "samsung-galaxy-a07-camera-review-pakistan-under-50000",
+        "title": "Samsung Galaxy A07 4G Camera Review | Peengh Pakistan",
+        "card_title": "Samsung Galaxy A07 4G camera review",
+        "description": "Is the Galaxy A07 4G worth Rs 46,499? See real camera samples, portrait and night results, and how it compares with the Redmi 15C in Pakistan.",
+        "excerpt": "For family portraits and daylight photos, the Galaxy A07 is our pick over the Redmi 15C. See the samples, compromises and video trade-off.",
+        "template": "review_galaxy_a07.html",
+        "eyebrow": "Camera review",
+        "image": "images/guides/galaxy-a07-front.jpg",
+        "image_alt": "Samsung Galaxy A07 on display with its teardrop selfie camera cutout",
+    },
+    {
         "slug": "redmi-13-camera-review-pakistan-under-50000",
         "title": "Best Camera Phone Under Rs 50,000 in Pakistan | Redmi 13",
         "card_title": "Best camera phone under Rs 50,000",

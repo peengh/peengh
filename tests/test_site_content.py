@@ -218,6 +218,22 @@ class GuideAndBrandContentTests(unittest.TestCase):
         self.assertIsNotNone(finder)
         self.assertIn("priorities=battery", finder["href"])
 
+    def test_galaxy_a07_review_preserves_samples_credits_and_metadata(self):
+        path = "/picks/reviews/samsung-galaxy-a07-camera-review-pakistan-under-50000"
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+        self.assertEqual(soup.title.string, "Samsung Galaxy A07 4G Camera Review | Peengh Pakistan")
+        self.assertEqual(len(soup.select("article figure img")), 3)
+        body = soup.body.get_text(" ", strip=True)
+        for text in ("Peengh did not test a handset", "three to four seconds", "CC BY-SA 4.0"):
+            self.assertIn(text, body)
+        for link in soup.select('article a[href^="http"]'):
+            self.assertEqual(link.get("target"), "_blank")
+            self.assertIn("noopener", link.get("rel", []))
+        self.assertIsNotNone(soup.select_one('article a[href^="/smart-finder"]'))
+        self.assertIn(path, self.client.get("/").get_data(as_text=True))
+
     def test_reviews_are_in_picks_and_sitemap_but_not_buying_guides(self):
         index = self.client.get("/picks/reviews").get_data(as_text=True)
         guides = self.client.get("/guides").get_data(as_text=True)

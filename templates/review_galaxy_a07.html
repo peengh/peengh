@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ review.title }}{% endblock %}
+{% block meta_desc %}{{ review.description }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_image %}{{ absolute_url(url_for('static', filename=review.image)) }}{% endblock %}
+
+{% block content %}
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":review.title,"image":[self.og_image()|striptags],"datePublished":"2026-12-22","mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb">
+    <a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Reviews</a>
+    <span class="mx-2" aria-hidden="true">/</span><span>Camera phones</span>
+  </nav>
+  <article class="bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-10 overflow-hidden">
+    <header>
+      <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">Peengh Reviews / Camera phones</p>
+      <h1 class="mt-4 font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">Samsung Galaxy A07 4G review: Is this the best camera phone under Rs 50,000 in Pakistan?</h1>
+      <p class="mt-5 text-lg leading-relaxed text-peengh-muted">For family portraits and daylight photos, the Galaxy A07 is our pick over the Redmi 15C. At a wedding, though, it matters whether you’re photographing the decorated stage or the people dancing in front of it.</p>
+      <p class="mt-4 text-sm text-peengh-muted">Peengh Reviews · 22 December 2026</p>
+    </header>
+
+    <div class="mt-8 grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-7 items-start">
+      <figure>
+        <img src="{{ url_for('static', filename='images/guides/galaxy-a07-front.jpg') }}" alt="Samsung Galaxy A07 on display with its teardrop selfie camera cutout" class="w-full rounded-2xl border border-peengh-line" width="960" height="1280">
+        <figcaption class="mt-3 text-xs leading-relaxed text-peengh-muted">Galaxy A07 4G on display in the Philippines. Device photo by <a href="https://commons.wikimedia.org/wiki/File:Samsung_Galaxy_A07_2026_(1).jpg" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Captainmorlypogi1959</a>, Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">CC BY-SA 4.0</a>. Resized.</figcaption>
+      </figure>
+      <section>
+        <h2 class="font-serif text-3xl font-medium text-peengh-navy">Is it worth Rs 46,499?</h2>
+        <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+          <p>Yes, if most of your photos are of people. The A07’s strongest trick is keeping a face distinct from a busy background. That matters more for a graduation portrait than the 50MP figure on the box.</p>
+          <p>At the time of writing, <a href="{{ url_for('product', slug='samsung-galaxy-a07-4gb-128gb') }}" class="text-peengh-teal font-semibold hover:underline">Peengh listed the 4GB/128GB Galaxy A07</a> at Rs 46,499 with retailer-stated PTA approval. That’s Rs 2,004 above the <a href="{{ url_for('product', slug='xiaomi-redmi-15c-4gb-128gb') }}" class="text-peengh-teal font-semibold hover:underline">Redmi 15C 4G’s starting price</a> of Rs 44,495. For portraits, we’d pay the difference.</p>
+          <p class="text-sm text-peengh-muted">This assessment draws on independent camera tests and published photographs. Peengh did not test a handset. The two camera samples below are community photographs, separate from the reviewers’ tests.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">Leave the camera at 12MP for everyday shots</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+        <p>Samsung pairs a 50MP f/1.8 autofocus camera with a 2MP depth sensor. You get one useful rear angle. There’s no ultrawide lens, so for a group photo in a small room, you’ll need space to step back. The front camera takes 8MP selfies.</p>
+        <p>In good light, <a href="https://inet.detik.com/review-produk/d-8144442/review-samsung-galaxy-a07-4g-hp-sejutaan-yang-ringan-dan-praktis" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">detikINET’s tests</a> found pleasing colours and good detail. <a href="https://technophileph.com/2026/06/26/samsung-galaxy-a07-4g-review-part-2/" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Technophile’s side-by-side samples</a> show where switching to 50MP helps. Fine lettering becomes easier to read, but a single photo took up roughly 15MB, about three times the space of a default shot. Save that mode for a shop sign, a timetable or a building you plan to crop.</p>
+      </div>
+    </section>
+
+    <div class="mt-8 grid md:grid-cols-2 gap-6">
+      <figure>
+        <img src="{{ url_for('static', filename='images/guides/galaxy-a07-daylight.jpg') }}" alt="A commuter train behind a wire fence at Rancaekek station under a bright, cloudy sky" class="w-full rounded-2xl border border-peengh-line" width="960" height="1280" loading="lazy">
+        <figcaption class="mt-3 text-xs leading-relaxed text-peengh-muted"><strong class="block text-peengh-navy">Daylight · f/1.8 · ISO 25 · 1/269 sec</strong>Look at the fine wire against the sky and the lettering on the train. Rancaekek, Indonesia. <a href="https://commons.wikimedia.org/wiki/File:CC_201_92_10_BD_menarik_Commuter_Line_Bandung_Raya_hendak_melanjutkan_perjalanan_setelah_berhenti_di_stasiun_Rancaekek_untuk_aktivitas_naik_turun_penumpang.jpg" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">GwweeJ, original photo</a> · Wikimedia Commons · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">CC0</a>. Resized.</figcaption>
+      </figure>
+      <figure>
+        <img src="{{ url_for('static', filename='images/guides/galaxy-a07-indoor.jpg') }}" alt="An illuminated terracotta relief of two figures against a dark background at Rangpur Museum" class="w-full rounded-2xl border border-peengh-line" width="960" height="1328" loading="lazy">
+        <figcaption class="mt-3 text-xs leading-relaxed text-peengh-muted"><strong class="block text-peengh-navy">Indoors · f/1.8 · ISO 950 · 1/12.5 sec</strong>The carving stayed still throughout a much longer exposure. A moving face would be harder to capture. Rangpur Museum, Bangladesh. <a href="https://commons.wikimedia.org/wiki/File:Terracotta_Plaque_in_Rangpur_Museum.jpg" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">TheAhasan, original photo</a> · Wikimedia Commons · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">CC BY-SA 4.0</a>. Resized.</figcaption>
+      </figure>
+    </div>
+    <p class="mt-5 text-sm leading-relaxed text-peengh-muted">Both files identify the Samsung SM-A075F in their metadata. These are different scenes, with no controlled comparison or confirmed Night mode setting. Follow the photo credits for full-resolution files.</p>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">Portrait mode works best with people</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+        <p>Technophile’s graduation photo is the most persuasive example. The A07 separates the subject from a crowd with few obvious errors around the edges. In a close-up of two figurines, however, the camera repeatedly chose the wrong one. When photographing a product for sale, tap the subject and check the focus before packing it away.</p>
+        <p>The selfie camera rendered skin tones naturally in the same review, although bright backgrounds sometimes lost detail. For a more even exposure, turn towards a window and keep the brightest part of the room out of the frame.</p>
+      </div>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">At night, the subject decides the result</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+        <p>A lit shopfront or wedding stage gives Night mode time to work. Technophile recorded capture times of <strong>three to four seconds</strong> and saw passing vehicles blur. Even if you brace the phone perfectly, someone walking through the frame can still leave a streak.</p>
+        <p>Dim interiors are a tougher test. DetikINET reported a drop in quality indoors as the light faded. For a child blowing out birthday candles, leave a nearby light on and use the standard Photo mode.</p>
+      </div>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">Video is the biggest compromise</h2>
+      <p class="mt-4 text-base leading-relaxed text-gray-700"><a href="https://www.samsung.com/pk/smartphones/galaxy-a/galaxy-a07-black-128gb-sm-a075fzkgpkd/" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Samsung Pakistan</a> lists Full HD recording at 30 frames per second and no optical stabilisation. Technophile’s walking footage shows noticeable shake. A short clip from your seat at a school performance is a better fit than a walking tour through a bazaar.</p>
+    </section>
+
+    <aside class="mt-10 bg-peengh-navy text-white rounded-3xl p-6 sm:p-8">
+      <p class="font-mono text-xs uppercase tracking-wider text-peengh-amber">Peengh’s verdict</p>
+      <h2 class="mt-3 font-serif text-3xl">Buy it for portraits. Think twice for video.</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-200">
+        <p>The <strong class="text-white">Galaxy A07 4G</strong> earns our vote for still photography between these two budget phones. <a href="https://www.notebookcheck.net/Xiaomi-Redmi-15C-4G-smartphone-review-Ideal-second-phone-with-120-Hz-display-audio-jack.1147375.0.html" target="_blank" rel="noopener" class="text-peengh-amber font-semibold hover:underline">Notebookcheck’s Redmi 15C 4G tests</a> found respectable low-light sharpness for the price, but also slow autofocus and exposure changes in video. The Redmi makes sense if you’d prefer to save Rs 2,004. For photos of friends and family, the Samsung’s portrait results make the stronger case.</p>
+        <p>These phones were tested separately. Neither has established itself as the best choice for filming on the move.</p>
+        <p><a href="{{ url_for('product', slug='samsung-galaxy-a07-4gb-128gb') }}" class="text-peengh-amber font-semibold hover:underline">Check today’s Galaxy A07 price</a> · <a href="{{ url_for('smart_finder', find=1, needs='Camera under Rs 50,000', priorities='camera', use='everyday', pta='approved') }}" class="text-peengh-amber font-semibold hover:underline">Find PTA-approved camera phones under Rs 50,000</a></p>
+      </div>
+    </aside>
+    <footer class="mt-6 text-sm leading-relaxed text-peengh-muted">Prices checked on 22 December 2026. Confirm the exact variant, new condition, warranty and PTA status with the seller before ordering. Smart Finder rankings can change with stock and pricing.</footer>
+  </article>
+</div>
+{% endblock %}
