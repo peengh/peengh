@@ -61,7 +61,7 @@
       </div>
       <div class="home-pick-main">
         <div><output>Rs {{ "{:,}".format(pick.lowest_price) }}</output>
-          <small>{{ pick.stores|length }} in-stock store{{ 's' if pick.stores|length != 1 }} in this PTA category</small>
+          <small>{% if pick.stores|length == 1 %}1 store, not compared{% else %}{{ pick.stores|length }} in-stock stores in this PTA category{% endif %}</small>
         </div>
       </div>
       {% for offer in pick.stores[:2] %}
@@ -82,7 +82,7 @@
     <div class="home-overview-stats" aria-label="Catalogue statistics">
       <span><b>{{ stats.products }}</b> priced products</span>
       <span><b>{{ stats.retailers }}</b> active retailers</span>
-      <span><b>{{ stats.multi_store_phones }}</b> {{ 'model' if stats.multi_store_phones==1 else 'models' }} with PTA-approved listings at {{ minimum }}+ stores</span>
+      <span><b>{{ stats.multi_store_phones }}</b> {{ 'model' if stats.multi_store_phones==1 else 'models' }} priced at 2+ stores</span>
     </div>
     <nav id="budgets" aria-label="Shop by budget">
       <span class="home-eyebrow">Shop by budget</span>
@@ -106,7 +106,7 @@
     <div class="home-wrap">
       <div class="home-picks-head">
         <div><span class="home-eyebrow">Smart Finder</span><h2 id="pick-heading">Peengh Picks</h2>
-        <p>{% if filtered %}PTA-approved matches. Only phones with at least {{ 'two' if minimum==2 else 'three' }} stores earn a Pick.{% else %}PTA-approved picks from at least {{ 'two' if minimum==2 else 'three' }} stores.{% endif %} {% if focus == 'value' %}Value balances hardware scores against price.{% else %}Ranked by listed hardware specifications.{% endif %}</p></div>
+        <p>{% if filters_relaxed %}No exact matches for those filters. Showing other PTA-approved phones.{% elif minimum == 1 %}PTA-approved phones with one current store, clearly marked as not compared.{% else %}PTA-approved picks from at least {{ 'two' if minimum==2 else 'three' }} stores.{% endif %} {% if focus == 'value' %}Value balances hardware scores against price.{% else %}Ranked by listed hardware specifications.{% endif %}</p></div>
         <div class="home-card-actions pick-actions">
           <a class="home-ghost" href="{{ url_for('reviews') }}">Reviews</a>
           <button hidden type="button" class="home-ghost watch-open">Saved <span></span></button>
@@ -128,7 +128,7 @@
       <div class="match-grid">
       {% for phone in picks %}
         <article class="match-card">
-          <div class="watch-head"><span class="home-pick-label">{{ 'Finder match' if phone.store_count < minimum else focuses[focus] ~ ' pick' }} · {{ phone.store_count }} store{{ 's' if phone.store_count != 1 }}</span>{{ save(phone) }}</div>
+          <div class="watch-head"><span class="home-pick-label">{% if phone.store_count == 1 %}1 store, not compared{% else %}{{ 'Finder match' if phone.store_count < minimum or filters_relaxed else focuses[focus] ~ ' pick' }} · {{ phone.store_count }} stores{% endif %}</span>{{ save(phone) }}</div>
           <a href="/mobiles/{{ phone.slug }}">
             <img src="{{ phone.image_url or product_placeholder }}" alt="" loading="lazy" data-fallbacks="{{ phone.image_fallbacks|tojson|forceescape }}" data-placeholder="{{ product_placeholder }}" onerror="handleProductImageError(this)">
             <h3 class="home-gap-title">{{ phone.title }}</h3>
@@ -139,7 +139,7 @@
           <a class="trend-link" href="{{ url_for('home',focus=focus,budget=budget,history=phone.slug,_anchor='history') }}">Price history ↗</a>
           <div class="home-card-actions"><a class="home-buy" href="/mobiles/{{ phone.slug }}">Offers</a><a class="home-ghost" href="{{ url_for('choose_compare',first=phone.slug,pta='approved') }}">Compare</a></div>
         </article>
-      {% else %}<p>No current PTA-approved listings match these filters{% if not filtered %} at {{ 'two' if minimum==2 else 'three' }} stores{% endif %}. <a class="trend-link" href="{{ url_for('smart_finder',find=1,priorities=focus,budget=budget,pta='approved') }}">Review filters →</a></p>{% endfor %}
+      {% else %}<p>No current PTA-approved phones are available. <a class="trend-link" href="/mobiles">Browse the catalogue →</a></p>{% endfor %}
       </div>
       <div class="home-review-shelf mt-12 pt-8 border-t border-peengh-line">
         <div class="home-gaps-head mb-5">
@@ -180,8 +180,8 @@
       <div class="home-picks-head">
         <div>
           <span class="home-eyebrow">Live catalogue</span>
-          <h2 id="trending-title">Popular by price range</h2>
-          <p>{{ trending|length }} price range{{ 's' if trending|length != 1 }} with at least {{ 'two' if minimum==2 else 'three' }} stores listing PTA-approved phones.</p>
+          <h2 id="trending-title">Most compared by price range</h2>
+          <p>Popular PTA-approved phones across four price ranges{% if minimum > 1 %}, using the best available {{ minimum }}+ store coverage{% else %}; single-store listings are marked as not compared{% endif %}.</p>
         </div>
         <a class="home-ghost" href="/mobiles?sort=popular">View all phones</a>
       </div>
@@ -203,7 +203,7 @@
               </td>
               <td class="r home-price" data-label="Lowest price">{{ 'From ' if not p.verified else '' }}Rs {{ "{:,}".format(p.lowest_price) }}</td>
               <td data-label="PTA category"><span class="home-pta {{ p.price_pta_status }}">{{ pta_label(p.price_pta_status) }}</span></td>
-              <td class="r" data-label="Stores">{{ p.stores|length }}</td>
+              <td class="r" data-label="Stores">{% if p.stores|length == 1 %}1 store, not compared{% else %}{{ p.stores|length }}{% endif %}</td>
               <td class="r" data-label="Store gap">{% if p.verified and p.price_pta_status in ("approved","non_pta") and p.highest_price and p.highest_price > p.lowest_price %}<span class="home-saving">Rs {{ "{:,}".format(p.highest_price - p.lowest_price) }}</span>{% elif p.verified and p.stores|length > 1 and p.highest_price == p.lowest_price %}<span class="text-xs text-peengh-muted">Same price at {{ p.stores|length }} stores</span>{% else %}<span class="text-xs text-peengh-muted">No confirmed gap</span>{% endif %}</td>
               <td class="r home-row-action">{{ save(p) }} <a href="/mobiles/{{ p.slug }}" aria-label="View offers for {{ p.title }}">→</a></td>
             </tr>

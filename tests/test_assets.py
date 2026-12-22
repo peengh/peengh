@@ -1,7 +1,11 @@
+import json
 import os
 import unittest
 
+from bs4 import BeautifulSoup
+
 from app import app
+from image_cache import is_retailer_hotlink
 
 
 class StaticAssetTests(unittest.TestCase):
@@ -13,6 +17,15 @@ class StaticAssetTests(unittest.TestCase):
 
         version = int(os.path.getmtime(os.path.join(app.static_folder, "css", "peengh.css")))
         self.assertIn(f'/static/css/peengh.css?v={version}', html)
+
+    def test_product_images_do_not_use_zong_or_priceoye_hotlinks(self):
+        with app.test_client() as client:
+            paths = ["/", "/mobiles"]
+            for path in paths:
+                soup = BeautifulSoup(client.get(path).get_data(as_text=True), "html.parser")
+                for image in soup.select("img"):
+                    sources = [image.get("src", ""), *json.loads(image.get("data-fallbacks", "[]"))]
+                    self.assertFalse(any(is_retailer_hotlink(source) for source in sources), (path, sources))
 
 
 if __name__ == "__main__":

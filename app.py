@@ -18,6 +18,7 @@ from scrapers.utils import human_time_ago, parse_timestamp
 from retailer_claims import claim
 from matching import family_links
 from image_resolver import is_usable_product_image, resolve_image, save_scraped_image
+from image_cache import local_retailer_image
 from pricing import (
     PTA_PRIORITY,
     annotate_offers,
@@ -197,7 +198,8 @@ def enrich_products_with_images(products):
     for p in products:
         if "specs_json" in p:
             resolve(p)
-        stored_image = p.get("image_url") or ""
+        stored_image = local_retailer_image(p.get("image_url") or "")
+        p["image_url"] = stored_image
         if not is_usable_product_image(stored_image):
             stored_image = ""
             p["image_url"] = ""
@@ -347,7 +349,11 @@ def recommend(conn, prefs, minimum=1):
 def home():
     conn = get_db_conn()
 
-    minimum=2 if app.config["MIN_PICK_STORES"]==2 else 3
+    preferred_minimum=2 if app.config["MIN_PICK_STORES"]==2 else 3
+    minimum=next((level for level in range(preferred_minimum,0,-1) if conn.execute("""
+        SELECT 1 FROM summaries s JOIN products p ON p.id=s.product_id
+        WHERE p.device_category='smartphones' AND s.pta_status='approved' AND s.stores>=? LIMIT 1
+    """,(level,)).fetchone()),1)
     popular = [dict(r) for r in conn.execute("""
         SELECT p.*,s.stores AS store_count, s.low AS approved_price, s.exact AS verified
         FROM listed p JOIN summaries s ON s.product_id=p.id AND s.pta_status='approved'
@@ -360,6 +366,7 @@ def home():
     for p in popular:
         p["comparisons"]=comparison_counts.get(p["id"],0)
     popular.sort(key=lambda p:(-p["verified"],-p["comparisons"]))
+    popular = enrich_products_with_images(popular)
     trending = []
     used_models=set()
     for low,high in [(0,50000),(50000,100000),(100000,250000),(250000,float("inf"))]:
@@ -367,7 +374,6 @@ def home():
         if match:
             trending.append(match)
             used_models.add(match["model_id"] or -match["id"])
-    trending = enrich_products_with_images(trending)
     for item in trending:
         item["stores"] = conn.execute("""
             SELECT r.name,MIN(o.price) price FROM eligible o JOIN retailers r ON r.id=o.retailer_id
@@ -392,6 +398,11 @@ def home():
     args["pta"]="approved"
     prefs=parse_preferences(args)
     picks=enrich_products_with_images(recommend(conn,prefs,minimum=1 if filtered else minimum)["all"])
+    filters_relaxed=False
+    if not picks:
+        fallback_args=MultiDict({"find":"1","priorities":focus,"pta":"approved"})
+        picks=enrich_products_with_images(recommend(conn,parse_preferences(fallback_args),minimum=1)["all"])
+        filters_relaxed=bool(picks)
     for p in picks:
         metrics = _metrics(p)
         p["highlight"] = p["reasons"][-1] if len(p["reasons"])>1 else "Listed specifications available"
@@ -527,15 +538,15 @@ def home():
         SELECT (SELECT COUNT(*) FROM summaries WHERE seq=1) products,
         (SELECT COUNT(DISTINCT retailer_id) FROM eligible) retailers,
         (SELECT COUNT(DISTINCT COALESCE(p.model_id,-p.id)) FROM summaries s
-         JOIN products p ON p.id=s.product_id WHERE s.stores>=? AND s.pta_status='approved'
+         JOIN products p ON p.id=s.product_id WHERE s.stores>=2 AND s.pta_status='approved'
          AND p.device_category='smartphones') multi_store_phones
-    """,(minimum,)).fetchone()
+    """).fetchone()
 
     conn.close()
     g.pop("_database", None)
 
     return render_template(
-        "home.html", filtered=filtered, minimum=minimum,
+        "home.html", filtered=filtered, filters_relaxed=filters_relaxed, minimum=minimum,
         trending=trending, featured=featured, picks=picks, focuses=focuses,
         focus=focus, budget=budget, budgets=BUDGET_OPTIONS,
         price_gaps=price_gaps, drops=drops, pairs=pairs,

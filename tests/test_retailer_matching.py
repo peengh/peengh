@@ -100,11 +100,23 @@ class RetailerTests(unittest.TestCase):
         a=self.item("one",pta_status=True)
         duplicate={**a,"title":MODEL+" Black","url":URL+"-black"}
         self.ingest(a,duplicate,self.item("two",pta_status=True),self.item("three"))
-        for minimum,count in [(2,1),(3,0)]:
+        for minimum,count in [(2,1),(3,1)]:
             with patch.dict(app.config,MIN_PICK_STORES=minimum,TESTING=True):
                 doc=BeautifulSoup(app.test_client().get("/").data,"html.parser")
                 for selector in (".home-pick-card",".match-card",".home-ledger-phone"):
                     self.assertEqual(len(doc.select(selector)),count,selector)
+
+    def test_home_falls_back_to_single_store_without_calling_it_compared(self):
+        from app import app
+        self.ingest(self.item("one",pta_status=True))
+        with patch.dict(app.config,MIN_PICK_STORES=3,TESTING=True):
+            doc=BeautifulSoup(app.test_client().get("/").data,"html.parser")
+        self.assertIsNotNone(doc.select_one(".home-pick-card"))
+        self.assertTrue(doc.select("#picks .match-card"))
+        self.assertTrue(doc.select(".home-ledger-phone"))
+        self.assertIn("1 store, not compared",doc.select_one("#picks .home-pick-label").text)
+        self.assertIn("0 models priced at 2+ stores",doc.get_text(" ",strip=True))
+        self.assertNotIn("0 ranges",doc.get_text(" ",strip=True))
 
     def test_repair_is_copy_only_and_repeatable(self):
         self.ingest(self.item("one"),self.item("two"))

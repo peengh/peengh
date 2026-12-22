@@ -5,7 +5,9 @@ Provides guardrails for accuracy, freshness, and source verification.
 """
 import re
 from urllib.parse import unquote
+import requests
 from database import get_db
+from image_cache import cache_retailer_image, is_retailer_hotlink, local_retailer_image
 
 NON_PRODUCT_IMAGE_MARKERS = (
     "out-of-stock", "out_of_stock", "outofstock",
@@ -84,6 +86,11 @@ def save_scraped_image(brand, title, image_url, source, source_url=""):
     """
     if not is_usable_product_image(image_url) or not brand or not title:
         return None
+    if is_retailer_hotlink(image_url):
+        try:
+            image_url = cache_retailer_image(image_url, source_url)
+        except (requests.RequestException, ValueError, OSError):
+            return None
 
     from scrapers.utils import parse_storage
 
@@ -171,10 +178,11 @@ def resolve_image(product_title, product_brand, preferred_storage=None):
     unique_rows = []
     seen_urls = set()
     for row in rows:
-        url = row["image_url"]
+        url = local_retailer_image(row["image_url"])
         if is_usable_product_image(url) and url not in seen_urls:
             seen_urls.add(url)
-            unique_rows.append(dict(row))
+            row = dict(row, image_url=url)
+            unique_rows.append(row)
     if not unique_rows:
         return None
     result = unique_rows[0]

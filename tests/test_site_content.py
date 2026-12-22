@@ -107,10 +107,11 @@ class HomepageContentTests(CataloguePageTests):
         self.assertNotIn("TeleX", description)
         self.assertNotIn("Mega.pk", description)
 
-    def test_reviews_remain_on_homepage_when_no_phones_match(self):
+    def test_reviews_remain_on_homepage_when_filters_have_no_exact_match(self):
         response = self.client.get("/", query_string={"focus": "camera", "budget": 30000})
         soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
-        self.assertIn("No current PTA-approved listings match these filters", soup.get_text(" ", strip=True))
+        self.assertIn("Showing other PTA-approved phones", soup.get_text(" ", strip=True))
+        self.assertTrue(soup.select("#picks .match-card"))
         cards = soup.select("#picks .home-review-shelf .home-gap-card")
         self.assertEqual(len(cards), len(REVIEWS))
         for review in REVIEWS:

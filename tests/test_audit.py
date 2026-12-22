@@ -111,15 +111,24 @@ class SiteTests(unittest.TestCase):
                     finder=self.page("/smart-finder",find=1,priorities=focus,budget=amount,pta="approved")
                     left=[x.text.strip() for x in home.select("#picks .match-card h3")]
                     right=[x.text.strip() for x in finder.select("#results h3")]
-                    self.assertEqual(left,right)
+                    if right:
+                        self.assertEqual(left,right)
+                    else:
+                        self.assertTrue(left)
+                        self.assertIn("Showing other PTA-approved phones",home.get_text(" ",strip=True))
                     if amount==50000:
                         self.assertEqual(len(left),3)
                     if amount==0:
                         self.assertEqual(len(left),1)
                     for card in home.select("#picks .match-card"):
+                        if not right:
+                            continue
                         label=card.select_one(".home-pick-label").text
                         stores=int(label.split("·")[-1].split()[0])
-                        self.assertEqual("Finder match" in label,stores<app.config["MIN_PICK_STORES"])
+                        if stores==1:
+                            self.assertIn("1 store, not compared",label)
+                        else:
+                            self.assertEqual("Finder match" in label,stores<app.config["MIN_PICK_STORES"])
 
     @patch.dict(app.config,MIN_PICK_STORES=2)
     def test_two_store_activity_and_no_duplicate_gaps(self):
