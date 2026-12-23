@@ -4,7 +4,7 @@
 {% block og_type %}article{% endblock %}
 
 {% block content %}
-<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":review.title,"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":review.title,"author":{"@type":"Organization","name":"Peengh Reviews"},"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
 <div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
   <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb">
     <a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Picks reviews</a>
@@ -97,6 +97,7 @@
         <span class="block mt-1 text-xs text-gray-300">Notebookcheck Wi-Fi browsing test</span>
       </div>
       <a href="{{ url_for('smart_finder', find=1, budget=50000, priorities='battery', use='everyday', pta='approved') }}" class="mt-6 inline-flex justify-center items-center w-full min-h-11 px-4 rounded-full bg-peengh-amber font-semibold hover:bg-[#9F4F24] transition">Find battery phones under Rs 50,000</a>
+      <p class="mt-4 text-sm"><a href="{{ url_for('review',slug='samsung-galaxy-a07-vs-redmi-15c-4g-pakistan') }}" class="text-peengh-amber font-semibold hover:underline">Galaxy A07 vs Redmi 15C for everyday use</a></p>
       <p class="mt-3 text-xs leading-relaxed text-gray-300">Test results depend on conditions. Confirm the exact model, variant, PTA status and final price with the retailer.</p>
     </aside>
   </div>

@@ -35,6 +35,17 @@ class SmartFinderParsingTests(unittest.TestCase):
         self.assertEqual(prefs["pta"], "non_pta")
         self.assertEqual(prefs["budget_max"], 150000)
 
+    def test_comparison_finder_link_preserves_budget_and_approved_filter(self):
+        prefs = parse_preferences(QueryArgs(find="1", budget="50000", priorities="camera", use="everyday", pta="approved"))
+        self.assertEqual(prefs["budget_max"], 50000)
+        self.assertEqual(prefs["pta"], "approved")
+        phone = dict(self.phone if hasattr(self, "phone") else {
+            "id": 1, "model_id": 1, "title": "Demo phone", "slug": "demo", "brand": "Demo",
+            "specs_json": "{}", "approved_price": 50001, "likely_approved_price": 40000,
+            "non_pta_price": 30000, "unknown_price": 20000,
+        })
+        self.assertEqual(rank_phones([phone], prefs)["all"], [])
+
     def test_both_pta_categories_are_detected_before_non_pta_keyword(self):
         prefs = parse_preferences(QueryArgs(needs="Show both PTA and non-PTA"))
         self.assertEqual(prefs["pta"], "both")

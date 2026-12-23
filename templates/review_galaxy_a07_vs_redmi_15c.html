@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ review.title }}{% endblock %}
+{% block meta_desc %}{{ review.description }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_image %}{{ absolute_url(url_for('static', filename=review.image)) }}{% endblock %}
+
+{% block content %}
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":"Samsung Galaxy A07 vs Redmi 15C 4G: Which should you buy in Pakistan?","image":[self.og_image()|striptags],"datePublished":review.published_at,"author":{"@type":"Organization","name":review.author},"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb"><a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Reviews</a><span class="mx-2" aria-hidden="true">/</span><span>Buying comparison</span></nav>
+  <article lang="en-PK" class="bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-10 overflow-hidden">
+    <header>
+      <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">Peengh / Buying advice</p>
+      <h1 class="mt-4 font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">Samsung Galaxy A07 vs Redmi 15C 4G: Which should you buy in Pakistan?</h1>
+      <p class="mt-5 text-lg leading-relaxed text-peengh-muted">The cheapest family price does not prove the cost of a 4GB/128GB phone. For the explicitly identified 4GB/128GB listings, the Galaxy A07 and Redmi 15C started at the same Rs 46,499—but with different PTA labels.</p>
+      <p class="mt-4 text-sm leading-relaxed text-peengh-muted">Peengh Reviews · Prices checked 23 December 2026 · Research-based comparison of the 4G models. We reviewed local offers and independent tests. We did not test the two phones side by side or complete checkout.</p>
+    </header>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">Why the exact configuration matters</h2>
+      <p class="mt-4 text-base leading-relaxed text-gray-700">We separated explicitly identified 4GB/128GB listings from family pages and counted stock and PTA claims individually. Neither retailer title specified condition or warranty, so those details remain unconfirmed. Do not infer storage, a sealed unit or equivalent warranty from a family price.</p>
+      <div class="mt-5 overflow-x-auto border border-peengh-line rounded-2xl">
+        <table class="w-full min-w-[600px] border-collapse text-left text-sm">
+          <caption class="p-4 text-left text-peengh-muted">Explicit 4GB RAM and 128GB storage listings on 23 December 2026</caption>
+          <thead class="bg-peengh-paper"><tr><th scope="col" class="p-4">Feature</th><th scope="col" class="p-4">Galaxy A07 4G</th><th scope="col" class="p-4">Redmi 15C 4G</th></tr></thead>
+          <tbody class="divide-y divide-peengh-line">
+            <tr><th scope="row" class="p-4">Starting price for this configuration</th><td class="p-4"><a href="{{ url_for('product',slug='samsung-galaxy-a07-4gb-128gb') }}" class="text-peengh-teal font-semibold hover:underline">Rs 46,499, retailer-marked PTA approved</a></td><td class="p-4"><a href="{{ url_for('product',slug='xiaomi-redmi-15c-4gb-128gb') }}" class="text-peengh-teal font-semibold hover:underline">Rs 46,499, estimated likely PTA approved</a></td></tr>
+            <tr><th scope="row" class="p-4">Like-for-like price gap</th><td colspan="2" class="p-4">Rs 0 at the starting prices above; PTA claims are not equivalent</td></tr>
+            <tr><th scope="row" class="p-4">Display</th><td class="p-4">6.7″ HD+, 90Hz</td><td class="p-4">6.9″ HD+, up to 120Hz</td></tr>
+            <tr><th scope="row" class="p-4">Main camera</th><td class="p-4">50MP</td><td class="p-4">50MP</td></tr>
+            <tr><th scope="row" class="p-4">Battery</th><td class="p-4">5,000mAh</td><td class="p-4">6,000mAh</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-4 text-sm leading-relaxed text-peengh-muted">Specifications come from <a href="https://www.samsung.com/pk/smartphones/galaxy-a/galaxy-a07-black-128gb-sm-a075fzkgpkd/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Samsung Pakistan</a> and <a href="https://www.mi.com/pk/product/redmi-15c/specs/" target="_blank" rel="noopener" class="text-peengh-teal hover:underline">Xiaomi Pakistan</a>. Confirm the exact configuration, new condition, warranty, checkout availability and IMEI status before paying.</p>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">Lower prices that do not settle the comparison</h2>
+      <ul class="mt-4 space-y-4 text-base leading-relaxed text-gray-700 list-disc pl-6">
+        <li><strong>Rs 37,495</strong> appears on the <a href="{{ url_for('product',slug='samsung-galaxy-a07') }}" class="text-peengh-teal font-semibold hover:underline">general A07 page</a>. That listing does not establish 4GB/128GB, so we excluded it.</li>
+        <li><strong>Rs 44,998</strong> is a Shophive offer explicitly titled 4GB/128GB on the A07 page. Its PTA status is unspecified. It is Rs 1,501 below the Redmi’s Rs 46,499 likely-approved offer, but this is not a like-for-like PTA comparison. New condition and warranty are also unconfirmed.</li>
+        <li><strong>Rs 44,495</strong> appears on PriceOye’s family-level Redmi 15C listing. It does not identify the selected storage in the retailer title, so we did not use it as a 4GB/128GB price or calculate a premium from it.</li>
+      </ul>
+      <p class="mt-4 text-base leading-relaxed text-gray-700">Before ordering, ask for the final delivered price of the sealed 4GB/128GB unit, the warranty provider and confirmation of PTA status. Stock and checkout delivery charges remain unchecked.</p>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">For portraits, look at the edges</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+        <p>Both boxes say 50MP. A better way to judge the cameras is to look at a face against a crowd. In <a href="https://technophileph.com/2026/06/26/samsung-galaxy-a07-4g-review-part-2/" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Technophile’s Galaxy A07 graduation sample</a>, the camera separated the person from a busy background with few visible mistakes. That’s the kind of result we’d want from a phone at a school function or a family gathering.</p>
+        <p>Once people start moving in poor light, our enthusiasm cools. The same reviewer recorded Night mode captures lasting three to four seconds. For a child on stage, use standard Photo mode and get closer to the light. For a still shot of the decorated stage afterwards, try Night mode.</p>
+        <p>The Redmi has its own strengths. <a href="https://www.notebookcheck.net/Xiaomi-Redmi-15C-4G-smartphone-review-Ideal-second-phone-with-120-Hz-display-audio-jack.1147375.0.html" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">Notebookcheck</a> found decent low-light sharpness for the price, although focus and exposure could lag during video. We’d choose Samsung for portraits. We’d be cautious about recommending either phone for recording a moving subject indoors.</p>
+        <p><a href="{{ url_for('review',slug='samsung-galaxy-a07-camera-review-pakistan-under-50000') }}" class="text-peengh-teal font-semibold hover:underline">See the Galaxy A07 camera samples and full review</a></p>
+      </div>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">For long days out, the Redmi makes its case</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+        <p>The Redmi’s battery has 20% more advertised capacity. How much extra time that buys you depends on what you do. In Notebookcheck’s Wi-Fi browsing test, the Redmi lasted <strong>20 hours and 57 minutes</strong>. That’s useful evidence for someone who spends much of the day reading web pages. A shift spent navigating on mobile data is a different workload.</p>
+        <p>There’s no matching A07 result in the sources used here, so we can’t give you a reliable hour-by-hour advantage. The Redmi also supports 33W charging and offers more room for reading. Both displays are HD+, so the extra screen space does little for fine detail.</p>
+        <p><a href="{{ url_for('review',slug='redmi-15c-4g-vs-sego-epic-vs-dcode-cygnal-ultra-battery-life') }}" class="text-peengh-teal font-semibold hover:underline">See how the Redmi 15C battery and charging tests were conducted</a></p>
+      </div>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">Keeping it for three years?</h2>
+      <p class="mt-4 text-base leading-relaxed text-gray-700">Samsung promises six major OS upgrades and six years of security support for the A07. The security support period runs from the first global launch, so a purchase today won’t restart that clock. The explicitly identified starting prices have no premium to spread over 36 months: the gap is Rs 0. We haven’t established an equivalent Pakistan-specific support period for the Redmi.</p>
+    </section>
+
+    <aside class="mt-10 bg-peengh-navy text-white rounded-3xl p-6 sm:p-8">
+      <h2 class="font-serif text-3xl">Peengh’s verdict</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-200">
+        <p><strong class="text-white">Consider the Galaxy A07 4G</strong> for portraits and Samsung’s published software-support commitment. Its explicitly PTA-approved 4GB/128GB listing was Rs 46,499.</p>
+        <p><strong class="text-white">Consider the Redmi 15C 4G</strong> for battery endurance and the larger screen. Its explicit 4GB/128GB listing also started at Rs 46,499, but its PTA label was an estimate, not an explicit retailer claim. Verify PTA, warranty, condition and checkout availability before treating these as equivalent offers.</p>
+        <p><a href="{{ url_for('smart_finder',find=1,budget=50000,priorities='camera',use='everyday',pta='approved') }}" class="text-peengh-amber font-semibold hover:underline">Compare current PTA-approved camera options under Rs 50,000</a></p>
+      </div>
+    </aside>
+    <footer class="mt-6 text-sm leading-relaxed text-peengh-muted">These figures are a dated comparison of listings, not a guarantee of today’s price. The product links show current availability. A retailer’s PTA label is a claim to check against the handset’s IMEI.</footer>
+  </article>
+</div>
+{% endblock %}

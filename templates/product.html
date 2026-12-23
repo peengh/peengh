@@ -78,6 +78,15 @@
         </div>
       </div>
 
+      {% if related_reviews %}
+      <nav class="mt-4 bg-white rounded-2xl border border-gray-100 p-4 sm:p-6" aria-label="Related Peengh Reviews">
+        <h2 class="text-base font-bold text-peengh-navy">Research this phone</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          {% for review_slug,anchor in related_reviews %}<li><a href="{{ url_for('review',slug=review_slug) }}" class="text-peengh-teal font-semibold hover:underline">{{ anchor }}</a></li>{% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
+
       <!-- Price Table -->
       <div class="mt-4 bg-white rounded-2xl border border-gray-100 p-4 sm:p-6" id="price-table-container">
         <div class="flex items-center justify-between mb-4">

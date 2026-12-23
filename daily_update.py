@@ -19,7 +19,7 @@ from catalogue import (
 from database import DATABASE, get_db, init_db, seed_retailers, seed_official_images, slugify
 from pricing import refresh_product_price_summary
 import json
-from matching import source_groups, evidence, catalogue_index, source_changed, grouping_key, field_number
+from matching import source_groups, evidence, catalogue_index, source_changed, grouping_key, field_number, product_title
 from retailer_claims import claim
 from integrity import BLOCK, clean, inspect_offer, memory, PROMO
 from observations import observe
@@ -342,7 +342,7 @@ def apply_updates(groups, retailers, successful_stores):
         processed=set()
         for key, offers in groups.items():
             best_offer = min(offers, key=lambda item: len(item["title"]))
-            title = clean(best_offer["title"])
+            title = clean(product_title(best_offer["title"]))
             brand = extract_brand(title)
             image = next((item["image"] for item in offers if item.get("image")), "")
             storage = next((

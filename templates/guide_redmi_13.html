@@ -5,7 +5,7 @@
 {% block og_image %}{{ absolute_url(url_for('static', filename='images/guides/redmi-13-rear.jpg')) }}{% endblock %}
 
 {% block content %}
-<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":self.title()|striptags,"image":[self.og_image()|striptags,absolute_url("/static/images/guides/redmi-13-camera.jpg")],"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":self.title()|striptags,"image":[self.og_image()|striptags,absolute_url("/static/images/guides/redmi-13-camera.jpg")],"author":{"@type":"Organization","name":"Peengh Reviews"},"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
 <div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
   <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb">
     <a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Picks reviews</a>

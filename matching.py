@@ -19,6 +19,11 @@ INFO = re.compile(r"\b(?:ram|storage|rom|brand new|box ?packed|sealed|new|offici
 MODES = re.compile(r"\b(?:[45]g|lte|dual[ -]?sim|single[ -]?sim|e[ -]?sim|global|international|japan|usa|china|hk|uae|local)\b",re.I)
 AMBIG = re.compile(r"extended|virtual|expandable|dynamic|(?:\d+\s*(?:gb)?)\s*\+\s*\d+\s*gb",re.I)
 TERMS = re.compile(r"instal+ment|bank offer|markup|down payment|per month|deposit|exchange only",re.I)
+MERCHANT_PROMOTION = re.compile(r"\b(?:with\s+)?free\s+surprise\s+gift\s+electro\s+ease\b",re.I)
+
+
+def product_title(value):
+    return " ".join(MERCHANT_PROMOTION.sub(" ", str(value or "")).split())
 
 
 def normal(value):
@@ -27,7 +32,7 @@ def normal(value):
 
 @lru_cache(maxsize=16384)
 def model_parts(title, brand_hint=""):
-    title=clean(" ".join((title or "").split()))
+    title=clean(product_title(title))
     first=(title or " ").split()
     if not first:
         return "","",()

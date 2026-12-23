@@ -41,6 +41,14 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(inspect_offer("Samsung Galaxy S26+ 256GB","Samsung Galaxy S26 256GB",
                                        "","256GB","unknown",URL),"conflict")
 
+    def test_merchant_promotion_is_not_product_identity(self):
+        promotion = MODEL + " PTA Approved Official Warranty With Free SURPRISE GIFT Electro Ease"
+        self.assertEqual(grouping_key(dict(title=promotion)), grouping_key(dict(title=MODEL)))
+        self.assertEqual(grouping_key(dict(title=MODEL.replace("256GB", "128GB") + " With Free SURPRISE GIFT Electro Ease")),
+                         grouping_key(dict(title=MODEL.replace("256GB", "128GB"))))
+        self.assertNotEqual(grouping_key(dict(title=promotion)),
+                            grouping_key(dict(title=MODEL.replace("256GB", "128GB"))))
+
     def test_claims_require_evidence_and_respect_negatives(self):
         self.assertEqual(claim(MODEL+" Official Warranty","one",URL)[0],"unknown")
         self.assertEqual(claim(MODEL+" Official PTA Aproved","one",URL)[0],"approved")
@@ -88,6 +96,17 @@ class RetailerTests(unittest.TestCase):
         self.ingest(self.item("two",MODEL.replace("A37","A57")))
         self.assertEqual(self.db.execute("SELECT title FROM offers WHERE retailer_id=?",
                                         (self.stores["two"],)).fetchone()[0],b["title"])
+
+    def test_promotional_offer_joins_verified_variant_without_rewriting_source(self):
+        self.ingest(self.item("one"))
+        promotion = self.item("two", MODEL + " PTA Approved Official Warranty With Free SURPRISE GIFT Electro Ease")
+        self.ingest(promotion)
+        rows = self.db.execute("SELECT p.title,o.title,o.url FROM offers o JOIN products p ON p.id=o.product_id ORDER BY o.id").fetchall()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][0], rows[0][0])
+        self.assertIn("Free SURPRISE GIFT Electro Ease", rows[1][1])
+        self.assertEqual(rows[1][2], promotion["url"])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM products").fetchone()[0], 1)
 
     def test_feed_metadata_must_match_observation(self):
         self.ingest(self.item("one",pta_status=True),self.item("two",pta_status=True))

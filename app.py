@@ -7,7 +7,7 @@ import re
 import json
 from datetime import datetime, timedelta, timezone
 from buying_pages import PAGES
-from reviews import REVIEWS, REVIEW_BY_SLUG
+from reviews import REVIEWS, REVIEW_BY_SLUG, PRODUCT_REVIEW_LINKS
 from flask import abort, Flask, Response, render_template, request, jsonify, redirect, url_for, g
 from xml.etree.ElementTree import Element, SubElement, tostring
 from urllib.parse import urlencode
@@ -969,6 +969,7 @@ def product(slug):
         summary=summary,
         comparison=comparison,
         faqs=faqs,
+        related_reviews=[(slug,anchor) for slug,anchor in PRODUCT_REVIEW_LINKS.get(slug,()) if slug in REVIEW_BY_SLUG],
         faq_structured_data=build_faq_structured_data(faqs),
         structured_data=build_product_structured_data(product, offer_dicts),
     )

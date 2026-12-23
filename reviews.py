@@ -1,5 +1,18 @@
 REVIEWS = (
     {
+        "slug": "samsung-galaxy-a07-vs-redmi-15c-4g-pakistan",
+        "title": "Samsung Galaxy A07 vs Redmi 15C 4G in Pakistan | Peengh",
+        "card_title": "Galaxy A07 vs Redmi 15C 4G",
+        "description": "Compare Galaxy A07 and Redmi 15C 4G prices in Pakistan, PTA labels, portraits, battery tests and software support—with variant caveats.",
+        "excerpt": "Why the PTA label and exact memory configuration change the price comparison, and which phone suits portraits or battery life.",
+        "template": "review_galaxy_a07_vs_redmi_15c.html",
+        "eyebrow": "Buying comparison",
+        "image": "images/guides/galaxy-a07-front.jpg",
+        "image_alt": "Samsung Galaxy A07 on display with its teardrop selfie camera cutout",
+        "published_at": "2026-12-23",
+        "author": "Peengh Reviews",
+    },
+    {
         "slug": "samsung-galaxy-a07-camera-review-pakistan-under-50000",
         "title": "Samsung Galaxy A07 4G Camera Review | Peengh Pakistan",
         "card_title": "Samsung Galaxy A07 4G camera review",
@@ -35,3 +48,14 @@ REVIEWS = (
 )
 
 REVIEW_BY_SLUG = {review["slug"]: review for review in REVIEWS}
+
+PRODUCT_REVIEW_LINKS = {
+    "samsung-galaxy-a07-4gb-128gb": (
+        ("samsung-galaxy-a07-camera-review-pakistan-under-50000", "Galaxy A07 camera review and samples"),
+        ("samsung-galaxy-a07-vs-redmi-15c-4g-pakistan", "Is the Galaxy A07 worth more than the Redmi 15C?"),
+    ),
+    "xiaomi-redmi-15c-4gb-128gb": (
+        ("redmi-15c-4g-vs-sego-epic-vs-dcode-cygnal-ultra-battery-life", "Redmi 15C battery test results"),
+        ("samsung-galaxy-a07-vs-redmi-15c-4g-pakistan", "Redmi 15C vs Galaxy A07 buying advice"),
+    ),
+}

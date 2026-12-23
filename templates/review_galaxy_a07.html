@@ -5,7 +5,7 @@
 {% block og_image %}{{ absolute_url(url_for('static', filename=review.image)) }}{% endblock %}
 
 {% block content %}
-<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":review.title,"image":[self.og_image()|striptags],"datePublished":"2026-12-22","mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":review.title,"image":[self.og_image()|striptags],"datePublished":"2026-12-22","author":{"@type":"Organization","name":"Peengh Reviews"},"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
 <div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
   <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb">
     <a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Reviews</a>
@@ -84,6 +84,7 @@
         <p><a href="{{ url_for('product', slug='samsung-galaxy-a07-4gb-128gb') }}" class="text-peengh-amber font-semibold hover:underline">Check today’s Galaxy A07 price</a> · <a href="{{ url_for('smart_finder', find=1, needs='Camera under Rs 50,000', priorities='camera', use='everyday', pta='approved') }}" class="text-peengh-amber font-semibold hover:underline">Find PTA-approved camera phones under Rs 50,000</a></p>
       </div>
     </aside>
+    <p class="mt-8 text-base"><a href="{{ url_for('review',slug='samsung-galaxy-a07-vs-redmi-15c-4g-pakistan') }}" class="text-peengh-teal font-semibold hover:underline">Compare the A07 and Redmi 15C beyond the camera</a></p>
     <footer class="mt-6 text-sm leading-relaxed text-peengh-muted">Prices checked on 22 December 2026. Confirm the exact variant, new condition, warranty and PTA status with the seller before ordering. Smart Finder rankings can change with stock and pricing.</footer>
   </article>
 </div>

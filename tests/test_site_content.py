@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 from datetime import datetime, timezone
@@ -233,6 +234,35 @@ class GuideAndBrandContentTests(unittest.TestCase):
             self.assertIn("noopener", link.get("rel", []))
         self.assertIsNotNone(soup.select_one('article a[href^="/smart-finder"]'))
         self.assertIn(path, self.client.get("/").get_data(as_text=True))
+
+    def test_comparison_review_seo_variant_caveats_and_internal_links(self):
+        path = "/picks/reviews/samsung-galaxy-a07-vs-redmi-15c-4g-pakistan"
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("noindex", response.get_data(as_text=True).lower())
+        soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+        self.assertEqual(len(soup.select("article h1")), 1)
+        self.assertEqual(len(soup.select('link[rel="canonical"]')), 1)
+        self.assertEqual(soup.select_one('link[rel="canonical"]')["href"], "https://www.peengh.com" + path)
+        article = json.loads(soup.select_one('script[type="application/ld+json"]').string)
+        self.assertEqual(article["author"]["name"], "Peengh Reviews")
+        self.assertEqual(article["datePublished"], "2026-12-23")
+        body = soup.get_text(" ", strip=True)
+        for text in ("Rs 0", "Rs 1,501", "did not use it as a 4GB/128GB price", "New condition and warranty are also unconfirmed"):
+            self.assertIn(text, body)
+        self.assertNotIn("Rs 2,004", body)
+        finder = soup.select_one('article a[href^="/smart-finder"]')["href"]
+        self.assertIn("budget=50000", finder)
+        self.assertIn("pta=approved", finder)
+        self.assertEqual(self.client.get("/sitemap.xml").get_data(as_text=True).count(path + "</loc>"), 1)
+        for product_slug, anchor in (("samsung-galaxy-a07-4gb-128gb", "Galaxy A07 camera review and samples"), ("xiaomi-redmi-15c-4gb-128gb", "Redmi 15C battery test results")):
+            product = self.client.get("/mobiles/" + product_slug).get_data(as_text=True)
+            self.assertIn(path, product)
+            self.assertIn(anchor, product)
+        camera = self.client.get("/picks/reviews/samsung-galaxy-a07-camera-review-pakistan-under-50000").get_data(as_text=True)
+        battery = self.client.get("/picks/reviews/redmi-15c-4g-vs-sego-epic-vs-dcode-cygnal-ultra-battery-life").get_data(as_text=True)
+        self.assertIn(path, camera)
+        self.assertIn(path, battery)
 
     def test_reviews_are_in_picks_and_sitemap_but_not_buying_guides(self):
         index = self.client.get("/picks/reviews").get_data(as_text=True)
