@@ -230,3 +230,73 @@ class SiteTests(unittest.TestCase):
         page=self.page("/compare/galaxy-1-vs-galaxy-2",pta="approved")
         self.assertIn("256GB",page.text)
         self.assertIn("8GB",page.text)
+
+
+class ItelVariantSeoTests(SiteTests):
+    def setUp(self):
+        super().setUp()
+        self.db.execute("""INSERT INTO products(id,title,brand,slug,match_key,ram,storage)
+            VALUES(100,'Itel City 200S 4GB 128GB','Itel','itel-city-200s-d922a0df','itel-city-200s','4GB','128GB')""")
+        self.db.execute("""INSERT INTO offers(id,product_id,retailer_id,title,price,url,in_stock,last_checked,condition,pta_status)
+            VALUES(1000,100,1,'Itel City 200S PTA Approved',35195,'https://store1.example/itel-family',1,datetime('now'),'unknown','approved')""")
+        self.db.execute("""INSERT INTO offers(id,product_id,retailer_id,title,price,url,in_stock,last_checked,condition,pta_status)
+            VALUES(1001,100,2,'Itel City 200s 4GB 128GB',38999,'https://store2.example/itel-exact',1,datetime('now'),'new','unknown')""")
+        self.db.commit()
+
+    def product_page(self, query=""):
+        response = self.client.get("/mobiles/itel-city-200s-d922a0df" + query)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("noindex", response.headers.get("X-Robots-Tag", ""))
+        return BeautifulSoup(response.data, "html.parser")
+
+    def structured(self, page, kind):
+        return next(json.loads(tag.string) for tag in page.select('script[type="application/ld+json"]')
+                    if json.loads(tag.string).get("@type") == kind)
+
+    def test_family_approved_and_exact_unknown_never_form_exact_approved_price(self):
+        page = self.product_page()
+        self.assertEqual(page.title.string, "itel City 200s 4GB/128GB Price in Pakistan | Peengh")
+        description = page.select_one('meta[name="description"]')["content"]
+        self.assertEqual(description, "Check itel City 200s prices in Pakistan, compare seller-reported PTA status and see which offers confirm 4GB RAM and 128GB storage.")
+        self.assertEqual(page.select_one('meta[property="og:description"]')["content"], description)
+        self.assertNotIn("Rs 35,195", description)
+        self.assertIn("No confirmed PTA-approved price for 4GB/128GB", page.get_text(" ", strip=True))
+        self.assertIn("They do not confirm the listed RAM/storage configuration", page.get_text(" ", strip=True))
+        self.assertIn("check variant", page.get_text(" ", strip=True).lower())
+        self.assertNotIn("offers", self.structured(page, "Product"))
+        faq_text = json.dumps(self.structured(page, "FAQPage"))
+        self.assertIn("No confirmed PTA-approved price for 4GB/128GB", faq_text)
+        self.assertIn("model-level offers do not confirm", faq_text)
+        self.assertNotIn("It currently has 1 in-stock store offer", faq_text)
+
+    def test_exact_unknown_pta_is_separate_and_has_supported_markup(self):
+        page = self.product_page("?pta=unknown")
+        self.assertIn("Rs 38,999", page.get_text(" ", strip=True))
+        product = self.structured(page, "Product")
+        self.assertEqual(product["offers"]["lowPrice"], 38999)
+        self.assertNotIn("Rs 35,195", json.dumps(product["offers"]))
+
+    def test_exact_approved_offers_enable_price_metadata_and_aggregate_markup(self):
+        self.db.execute("UPDATE offers SET pta_status='approved',condition='new',title='Itel City 200s 4GB 128GB PTA Approved' WHERE id=1000")
+        self.db.execute("UPDATE offers SET price=36999,pta_status='approved',title='Itel City 200s 4GB 128GB PTA Approved' WHERE id=1001")
+        self.db.commit()
+        page = self.product_page()
+        description = page.select_one('meta[name="description"]')["content"]
+        self.assertIn("start at Rs 35,195 for listings marked PTA approved by sellers", description)
+        self.assertNotIn("1 Store Price", page.title.string)
+        product = self.structured(page, "Product")
+        self.assertEqual(product["offers"]["lowPrice"], 35195)
+        self.assertEqual(product["offers"]["highPrice"], 36999)
+        self.assertEqual(product["offers"]["offerCount"], 2)
+
+    def test_verified_to_unverified_transition_clears_price_and_offer_markup(self):
+        self.db.execute("UPDATE offers SET pta_status='approved',condition='new',title='Itel City 200s 4GB 128GB PTA Approved'")
+        self.db.commit()
+        self.assertIn("offers", self.structured(self.product_page(), "Product"))
+        self.db.execute("UPDATE offers SET in_stock=0")
+        self.db.commit()
+        page = self.product_page()
+        self.assertEqual(page.select_one('meta[name="description"]')["content"], "No current in-stock price is listed for the itel City 200s in Pakistan. Check specifications and read Peengh’s review before buying.")
+        self.assertIn("No prices available", page.get_text(" ", strip=True))
+        self.assertNotIn("offers", self.structured(page, "Product"))
+        self.assertNotIn("Lowest to highest", page.get_text(" ", strip=True))

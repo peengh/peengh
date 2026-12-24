@@ -48,6 +48,7 @@ from product_content import (
     build_product_faqs,
     build_summary_context,
     price_segment,
+    product_seo_metadata,
     product_type,
     segment_bounds,
 )
@@ -121,7 +122,7 @@ def build_product_structured_data(product, offers):
         "@type": "Product",
         "name": product["title"],
         "url": absolute_url(url_for("product", slug=product["slug"])),
-        "description": f"Compare {product['title']} prices from Pakistani mobile retailers on Peengh.",
+        "description": product_seo_metadata(product)["seo_description"],
         "brand": {"@type": "Brand", "name": product["brand"]},
     }
     if product.get("image_url"):
@@ -847,6 +848,7 @@ def product(slug):
     summary=summarize_offers([dict(o) for o in offers],selected)
     product.update({k:v for k,v in summary.items() if k!="offers"})
     product["exact_variant"]=bool(summary["offers"]) and all(o["evidence"]=="exact" for o in summary["offers"])
+    product.update(product_seo_metadata(product))
     # Offer a manual refresh without creating an unprocessed job on every page view.
     stale_threshold = datetime.now(timezone.utc) - timedelta(hours=1)
     has_stale = any(parse_timestamp(o["last_checked"] or o["scraped_at"]) < stale_threshold

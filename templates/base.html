@@ -13,7 +13,7 @@
   <meta property="og:description" content="{{ self.meta_desc() }}">
   <meta property="og:url" content="{{ self.canonical_url() }}">
   <meta property="og:image" content="{% block og_image %}{{ absolute_url(url_for('static', filename='images/logo-lockup.png')) }}{% endblock %}">
-  <meta property="og:image:alt" content="{{ self.title() }}">
+  <meta property="og:image:alt" content="{% block og_image_alt %}{{ self.title() }}{% endblock %}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ self.title() }}">
   <meta name="twitter:description" content="{{ self.meta_desc() }}">

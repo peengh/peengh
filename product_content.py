@@ -1,4 +1,4 @@
-from pricing import available_offers, summarize_offers
+from pricing import available_offers, pta_label, summarize_offers
 
 
 ACCESSORY_TERMS = ("adapter", "cable", "case", "cover")
@@ -32,6 +32,42 @@ def product_type(title):
     if any(term in normalized for term in ACCESSORY_TERMS):
         return "product"
     return "phone"
+
+
+def product_seo_metadata(product):
+    title = product["title"]
+    store_count = product.get("price_offer_count", 0)
+    suffix = ""
+    if store_count > 1:
+        suffix = f" — Compare {store_count} Same-Category Prices"
+    elif store_count == 1:
+        suffix = " — 1 Store Price"
+    seo_title = f"{title} Price in Pakistan{suffix} | Peengh"
+    if product.get("lowest_price"):
+        description = (
+            f"{title} {pta_label(product.get('price_pta_status'))} price in Pakistan "
+            f"starts at Rs {product['lowest_price']:,} from {store_count} store{'s' if store_count != 1 else ''}."
+        )
+        if store_count > 1:
+            description += " Compare same-category store prices on Peengh."
+    else:
+        description = f"View {title} specifications and check the latest prices from Pakistani retailers on Peengh."
+    image_alt = seo_title
+
+    if product.get("slug") == "itel-city-200s-d922a0df":
+        seo_title = "itel City 200s 4GB/128GB Price in Pakistan | Peengh"
+        image_alt = "itel City 200s 4GB/128GB smartphone"
+        exact_approved = product.get("exact_variant") and product.get("price_pta_status") == "approved"
+        if not product.get("lowest_price"):
+            description = "No current in-stock price is listed for the itel City 200s in Pakistan. Check specifications and read Peengh’s review before buying."
+        elif exact_approved:
+            description = (
+                f"itel City 200s 4GB/128GB prices in Pakistan start at Rs {product['lowest_price']:,} "
+                "for listings marked PTA approved by sellers. Compare availability and specifications."
+            )
+        else:
+            description = "Check itel City 200s prices in Pakistan, compare seller-reported PTA status and see which offers confirm 4GB RAM and 128GB storage."
+    return {"seo_title": seo_title, "seo_description": description, "seo_image_alt": image_alt}
 
 
 def build_summary_context(product, offers, alternative=None):
@@ -146,9 +182,26 @@ def build_product_faqs(product, specifications, offers, history):
     faqs.append({"question": "Where is {} cheapest right now?".format(title), "answer": answer})
 
     approved = summarize_offers(all_current_offers,"approved")["offers"]
+    exact_approved = [offer for offer in approved if offer.get("evidence") == "exact"]
     non_pta = [offer for offer in all_current_offers if offer.get("pta_status") == "non_pta"]
     unknown = [offer for offer in all_current_offers if (offer.get("pta_status") or "unknown") == "unknown"]
-    if approved:
+    storage = specifications.get("storage")
+    ram = specifications.get("ram")
+    configuration = "/".join(filter(None, (ram, storage)))
+    if approved and configuration and not exact_approved:
+        sentences = [f"No confirmed PTA-approved price for {configuration}."]
+        approved_low = min(offer["price"] for offer in approved)
+        cheapest_approved = [offer for offer in approved if offer["price"] == approved_low]
+        sentences.append(
+            "A model-level offer marked PTA approved by the seller starts at {} at {}; check variant.".format(
+                _format_price(approved_low), _retailer_names(cheapest_approved)
+            )
+        )
+        if unknown:
+            sentences.append("Separately identified configuration offers with unspecified PTA status are not included in approved prices.")
+        sentences.append("Confirm the individual listing and device IMEI with the retailer.")
+        answer = " ".join(sentences)
+    elif approved:
         approved_low = min(offer["price"] for offer in approved)
         approved_high = max(offer["price"] for offer in approved)
         cheapest_approved = [offer for offer in approved if offer["price"] == approved_low]
@@ -200,7 +253,12 @@ def build_product_faqs(product, specifications, offers, history):
             "Is {} available in {} in Pakistan?".format(title, storage)
             if storage else "What RAM variant does this {} listing cover?".format(title)
         )
-        if current_offers:
+        if current_offers and product.get("exact_variant") is False:
+            answer = (
+                "The Peengh listing is associated with {}, but the selected model-level offers do not confirm "
+                "that configuration. Prices start at {}. Check variant, condition and PTA status with each retailer."
+            ).format(variant, _format_price(min(offer["price"] for offer in current_offers)))
+        elif current_offers:
             answer = (
                 "The Peengh listing is associated with {}. It currently has {} in-stock store offer{}, "
                 "with prices starting at {}. Confirm the exact RAM and storage on each retailer's page before buying."

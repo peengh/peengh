@@ -3,7 +3,7 @@ REVIEWS = (
         "slug": "itel-city-200s-review-pakistan",
         "title": "itel City 200s Review: 120Hz Display and 50MP Camera Under Rs 40,000 | Peengh",
         "card_title": "itel City 200s review",
-        "description": "Read our itel City 200s review for Pakistan: current prices, 120Hz HD+ display, physical RAM, single 50MP camera, battery and charging trade-offs.",
+        "description": "Read Peengh’s itel City 200s review for Pakistan. Weigh the 120Hz display, 50MP camera, physical RAM and charging trade-offs before buying.",
         "excerpt": "A smooth 120Hz screen for under Rs 40,000, with important compromises in display sharpness, physical RAM and camera versatility.",
         "template": "review_itel_city_200s.html",
         "eyebrow": "Phone review",

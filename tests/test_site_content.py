@@ -287,6 +287,13 @@ class GuideAndBrandContentTests(unittest.TestCase):
         article = json.loads(soup.select_one('script[type="application/ld+json"]').string)
         self.assertEqual(article["author"]["name"], "Peengh Reviews")
         self.assertEqual(article["datePublished"], "2026-12-24")
+        description = "Read Peengh’s itel City 200s review for Pakistan. Weigh the 120Hz display, 50MP camera, physical RAM and charging trade-offs before buying."
+        self.assertEqual(soup.select_one('meta[name="description"]')["content"], description)
+        self.assertEqual(soup.select_one('meta[property="og:description"]')["content"], description)
+        hero = soup.select_one("article figure img")
+        self.assertNotIn("loading", hero.attrs)
+        self.assertEqual((hero["width"], hero["height"]), ("1350", "1350"))
+        self.assertEqual(len(soup.select("article h1")), 1)
         body = soup.get_text(" ", strip=True)
         for text in ("Rs 35,195", "Rs 36,999", "family-level", "has not independently tested", "Image credit: itel Pakistan"):
             self.assertIn(text, body)
