@@ -198,5 +198,5 @@ def family_links(conn,product_id):
             continue
         for row in group:
             if row["product_id"]!=product_id:
-                related.setdefault(row["slug"],row)
+                related.setdefault(row["slug"], {**row, "product": clean(row["product"])})
     return sorted(related.values(),key=lambda r:r["product"])

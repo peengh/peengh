@@ -300,6 +300,7 @@ class GuideAndBrandContentTests(unittest.TestCase):
         sitemap = self.client.get("/sitemap.xml").get_data(as_text=True)
         self.assertEqual(sitemap.count(path + "</loc>"), 1)
         product = self.client.get("/mobiles/itel-city-200s-d922a0df").get_data(as_text=True)
+        self.assertNotIn("Itel City 200S", product)
         self.assertIn(path, product)
         self.assertIn(path, self.client.get("/").get_data(as_text=True))
 
