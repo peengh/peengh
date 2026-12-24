@@ -2,8 +2,18 @@ import sqlite3
 import unittest
 
 from daily_update import group_offers
+from integrity import clean
 from database import merge_product_variant, split_s25_fe_storage_variant
 from pricing import infer_likely_pta_status
+
+
+class ItelDisplayNameTests(unittest.TestCase):
+    def test_model_suffixes_use_canonical_casing(self):
+        self.assertEqual(clean("Itel City 200S"), "Itel City 200s")
+        self.assertEqual(clean("Itel City 200S 4GB 128GB"), "Itel City 200s 4GB 128GB")
+        self.assertEqual(clean("Itel A05S"), "Itel A05s")
+        self.assertEqual(clean("Itel A100c Special Edition"), "Itel A100C Special Edition")
+        self.assertEqual(clean("Apple iPhone 17S"), "Apple iPhone 17S")
 
 
 class PtaInferenceTests(unittest.TestCase):

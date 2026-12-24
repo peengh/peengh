@@ -67,6 +67,9 @@ class HomepageContentTests(CataloguePageTests):
         mobile = soup.select('header div[x-show="mobileMenu"] a')
         self.assertEqual([a.get_text(" ", strip=True) for a in desktop], expected)
         self.assertEqual([a.get_text(" ", strip=True) for a in mobile], expected)
+        self.assertEqual(desktop[2]["href"], "/picks")
+        self.assertEqual(mobile[2]["href"], "/picks")
+        self.assertIsNotNone(soup.select_one('footer a[href="/picks"]'))
         self.assertIsNotNone(soup.select_one('footer a[href="/about"]'))
         self.assertIsNotNone(soup.select_one('footer a[href="/contact"]'))
         actions = soup.select("#picks .pick-actions > *")
@@ -263,6 +266,42 @@ class GuideAndBrandContentTests(unittest.TestCase):
         battery = self.client.get("/picks/reviews/redmi-15c-4g-vs-sego-epic-vs-dcode-cygnal-ultra-battery-life").get_data(as_text=True)
         self.assertIn(path, camera)
         self.assertIn(path, battery)
+
+    def test_picks_hub_links_to_reviews_guides_and_itel_article(self):
+        response = self.client.get("/picks")
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+        self.assertIsNotNone(soup.select_one('a[href="/picks/reviews"]'))
+        self.assertIsNotNone(soup.select_one('a[href="/guides"]'))
+        self.assertIsNotNone(soup.select_one('a[href="/picks/reviews/itel-city-200s-review-pakistan"]'))
+        self.assertEqual(self.client.get("/sitemap.xml").get_data(as_text=True).count("/picks</loc>"), 1)
+
+    def test_itel_review_metadata_images_prices_and_internal_links(self):
+        path = "/picks/reviews/itel-city-200s-review-pakistan"
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("noindex", response.get_data(as_text=True).lower())
+        soup = BeautifulSoup(response.get_data(as_text=True), "html.parser")
+        self.assertEqual(len(soup.select("article h1")), 1)
+        self.assertEqual(soup.select_one('link[rel="canonical"]')["href"], "https://www.peengh.com" + path)
+        article = json.loads(soup.select_one('script[type="application/ld+json"]').string)
+        self.assertEqual(article["author"]["name"], "Peengh Reviews")
+        self.assertEqual(article["datePublished"], "2026-12-24")
+        body = soup.get_text(" ", strip=True)
+        for text in ("Rs 35,195", "Rs 36,999", "family-level", "has not independently tested", "Image credit: itel Pakistan"):
+            self.assertIn(text, body)
+        self.assertNotIn("39,999", body)
+        finder = soup.select_one('article a[href^="/smart-finder"]')["href"]
+        for parameter in ("budget=40000", "priorities=camera", "pta=approved"):
+            self.assertIn(parameter, finder)
+        for image in soup.select("article figure img"):
+            with self.client.get(image["src"]) as image_response:
+                self.assertEqual(image_response.status_code, 200)
+        sitemap = self.client.get("/sitemap.xml").get_data(as_text=True)
+        self.assertEqual(sitemap.count(path + "</loc>"), 1)
+        product = self.client.get("/mobiles/itel-city-200s-d922a0df").get_data(as_text=True)
+        self.assertIn(path, product)
+        self.assertIn(path, self.client.get("/").get_data(as_text=True))
 
     def test_reviews_are_in_picks_and_sitemap_but_not_buying_guides(self):
         index = self.client.get("/picks/reviews").get_data(as_text=True)

@@ -1,5 +1,18 @@
 REVIEWS = (
     {
+        "slug": "itel-city-200s-review-pakistan",
+        "title": "itel City 200s Review: 120Hz Display and 50MP Camera Under Rs 40,000 | Peengh",
+        "card_title": "itel City 200s review",
+        "description": "Read our itel City 200s review for Pakistan: current prices, 120Hz HD+ display, physical RAM, single 50MP camera, battery and charging trade-offs.",
+        "excerpt": "A smooth 120Hz screen for under Rs 40,000, with important compromises in display sharpness, physical RAM and camera versatility.",
+        "template": "review_itel_city_200s.html",
+        "eyebrow": "Phone review",
+        "image": "images/guides/itel-city-200s-neo-blue.png",
+        "image_alt": "Front and rear of the itel City 200s in Neo Blue",
+        "published_at": "2026-12-24",
+        "author": "Peengh Reviews",
+    },
+    {
         "slug": "samsung-galaxy-a07-vs-redmi-15c-4g-pakistan",
         "title": "Samsung Galaxy A07 vs Redmi 15C 4G in Pakistan | Peengh",
         "card_title": "Galaxy A07 vs Redmi 15C 4G",
@@ -50,6 +63,9 @@ REVIEWS = (
 REVIEW_BY_SLUG = {review["slug"]: review for review in REVIEWS}
 
 PRODUCT_REVIEW_LINKS = {
+    "itel-city-200s-d922a0df": (
+        ("itel-city-200s-review-pakistan", "itel City 200s review: display, RAM, camera and battery"),
+    ),
     "samsung-galaxy-a07-4gb-128gb": (
         ("samsung-galaxy-a07-camera-review-pakistan-under-50000", "Galaxy A07 camera review and samples"),
         ("samsung-galaxy-a07-vs-redmi-15c-4g-pakistan", "Is the Galaxy A07 worth more than the Redmi 15C?"),

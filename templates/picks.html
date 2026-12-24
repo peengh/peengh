@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Peengh Picks — Phone Reviews & Buying Guides{% endblock %}
+{% block meta_desc %}Explore Peengh phone reviews, evidence-led comparisons and practical buying guides for choosing a mobile phone in Pakistan.{% endblock %}
+
+{% block content %}
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <header class="max-w-3xl mb-10">
+    <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber mb-4">Peengh Picks</p>
+    <h1 class="font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">A clearer way to choose your next phone.</h1>
+    <p class="mt-5 text-base sm:text-lg text-peengh-muted leading-relaxed">Independent editorial research and plain-language buying guidance, alongside live prices from Pakistani retailers.</p>
+  </header>
+
+  <section aria-labelledby="reviews-heading">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <div>
+        <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">Research and comparisons</p>
+        <h2 id="reviews-heading" class="mt-2 font-serif text-3xl sm:text-4xl font-medium">Peengh Reviews</h2>
+      </div>
+      <a href="{{ url_for('reviews') }}" class="text-peengh-teal font-semibold hover:underline">All reviews →</a>
+    </div>
+    <div class="grid md:grid-cols-2 gap-5">
+      {% for review in reviews %}
+      <a href="{{ url_for('review', slug=review.slug) }}" class="group overflow-hidden bg-peengh-card border border-peengh-line rounded-3xl hover:border-peengh-amber transition">
+        {% if review.image %}
+        <img src="{{ url_for('static', filename=review.image) }}" alt="{{ review.image_alt }}" class="w-full h-52 object-cover" loading="lazy">
+        {% endif %}
+        <span class="block p-6 sm:p-8">
+          <span class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">{{ review.eyebrow }}</span>
+          <span class="block mt-3 font-serif text-3xl font-medium leading-tight text-peengh-navy">{{ review.card_title }}</span>
+          <span class="block mt-3 text-peengh-muted leading-relaxed">{{ review.excerpt }}</span>
+          <span class="inline-block mt-5 text-peengh-teal font-semibold group-hover:underline">Read the review →</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-labelledby="guides-heading" class="mt-14">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <div>
+        <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">Before you buy</p>
+        <h2 id="guides-heading" class="mt-2 font-serif text-3xl sm:text-4xl font-medium">Buying guides</h2>
+      </div>
+      <a href="{{ url_for('guides') }}" class="text-peengh-teal font-semibold hover:underline">All buying guides →</a>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <a href="{{ url_for('guides') }}#pta" class="p-6 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-2xl">Understand PTA status</span><span class="block mt-2 text-peengh-muted">Compare approval categories and total cost.</span></a>
+      <a href="{{ url_for('guides') }}#storage" class="p-6 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-2xl">Choose RAM &amp; storage</span><span class="block mt-2 text-peengh-muted">Separate physical memory from virtual RAM.</span></a>
+      <a href="{{ url_for('guides') }}#compare" class="p-6 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-2xl">Compare complete offers</span><span class="block mt-2 text-peengh-muted">Check variant, condition, warranty and availability.</span></a>
+      <a href="{{ url_for('guides') }}#checkout" class="p-6 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-2xl">Your checkout checklist</span><span class="block mt-2 text-peengh-muted">Confirm the important details before paying.</span></a>
+      {% for slug,label in buying_links %}
+      <a href="{{ url_for('buying_page',slug=slug) }}" class="p-6 bg-peengh-card border border-peengh-line rounded-2xl hover:border-peengh-amber transition"><span class="block font-serif text-2xl">{{ label }}</span><span class="block mt-2 text-peengh-teal font-semibold">See current recommendations →</span></a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

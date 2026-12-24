@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ review.title }}{% endblock %}
+{% block meta_desc %}{{ review.description }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_image %}{{ absolute_url(url_for('static', filename=review.image)) }}{% endblock %}
+
+{% block content %}
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":"itel City 200s Review: A 120Hz Display and 50MP Camera for Under Rs 40,000","image":[self.og_image()|striptags],"datePublished":review.published_at,"author":{"@type":"Organization","name":review.author},"mainEntityOfPage":absolute_url(request.path),"publisher":{"@type":"Organization","name":"Peengh"}}|tojson }}</script>
+<div class="max-w-[1100px] mx-auto px-5 sm:px-8 py-10 sm:py-14">
+  <nav class="mb-7 text-sm text-peengh-muted" aria-label="Breadcrumb"><a href="{{ url_for('reviews') }}" class="text-peengh-teal hover:underline">Peengh Reviews</a><span class="mx-2" aria-hidden="true">/</span><span>Phone review</span></nav>
+  <article lang="en-PK" class="bg-peengh-card border border-peengh-line rounded-3xl p-6 sm:p-10 overflow-hidden">
+    <header>
+      <p class="font-mono text-xs font-semibold uppercase tracking-wider text-peengh-amber">Peengh / Phone review</p>
+      <h1 class="mt-4 font-serif text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-peengh-navy">itel City 200s Review: A 120Hz Display and 50MP Camera for Under Rs 40,000</h1>
+      <p class="mt-5 text-lg leading-relaxed text-peengh-muted">The itel City 200s makes its strongest case while you’re scrolling. Stop to read the fine print and the compromises come into focus.</p>
+      <p class="mt-4 text-sm leading-relaxed text-peengh-muted">Peengh Reviews · Prices checked 24 December 2026 · Research-based review. Peengh has not independently tested this phone.</p>
+    </header>
+
+    <figure class="mt-8">
+      <img src="{{ url_for('static',filename='images/guides/itel-city-200s-neo-blue.png') }}" alt="Front and rear of the itel City 200s in Neo Blue" width="1350" height="1350" class="w-full max-w-2xl mx-auto h-auto rounded-2xl">
+      <figcaption class="mt-3 text-sm text-peengh-muted">The Neo Blue finish pairs a pale back with a vivid blue camera surround. · Image credit: itel Pakistan</figcaption>
+    </figure>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">What does it cost?</h2>
+      <p class="mt-4 text-base leading-relaxed text-gray-700">On 24 December, <a href="{{ url_for('product',slug='itel-city-200s-d922a0df') }}" class="text-peengh-teal font-semibold hover:underline">Peengh’s City 200s price page</a> showed a <strong>Rs 35,195 PriceOye family-level price marked PTA approved</strong>. Because that retailer title does not identify the memory configuration, it does not establish the price of the 4GB/128GB model.</p>
+      <p class="mt-4 text-base leading-relaxed text-gray-700">A Shophive listing explicitly titled 4GB/128GB was <strong>Rs 36,999</strong>, with PTA status unspecified. These are not equivalent offers: confirm storage, PTA status, condition, warranty and checkout availability before buying.</p>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">A big screen with a trade-off</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+        <p>The 6.78-inch LCD can refresh up to 120 times a second. That’s useful when you’re skimming a long WhatsApp conversation or flicking through a news feed. Once you pause to read, resolution matters more.</p>
+        <p>With 720 × 1,576 pixels spread across that much glass, the City 200s delivers roughly 256 pixels per inch. Small type and the finer details in photos will look softer than they would on a Full HD+ screen of the same size. For reading PDFs or checking spreadsheets, we’d take the extra sharpness.</p>
+      </div>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">What the 12GB label means</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-700">
+        <p>The Pakistani model has 4GB of physical RAM and 128GB of storage. The remaining 8GB in itel’s advertised figure comes from storage set aside as virtual memory. It’s slower than physical RAM, so the 12GB label can give buyers the wrong impression.</p>
+        <p>The Unisoc T7250 running Android 15 is a reasonable fit for messaging, streaming and maps. If you often switch between a video call, several browser tabs and a document, we’d look for at least 6GB of physical RAM to reduce the likelihood of apps reloading.</p>
+      </div>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">One rear camera behind the 50MP headline</h2>
+      <p class="mt-4 text-base leading-relaxed text-gray-700">The tall camera housing suggests a choice of lenses. In practice, the Pakistani City 200s has a single 50MP rear camera and an 8MP selfie camera. There’s no ultrawide lens, so fitting everyone into a group photo in a small room could mean backing up against the wall.</p>
+      <figure class="mt-6">
+        <img src="{{ url_for('static',filename='images/guides/itel-city-200s-nova-gold-rear.png') }}" alt="Angled rear view of the Nova Gold itel City 200s showing the camera housing" width="1200" height="1200" loading="lazy" class="w-full max-w-xl mx-auto h-auto rounded-2xl">
+        <figcaption class="mt-3 text-sm text-peengh-muted">The Nova Gold model has a matching gold camera surround. · Image credit: itel Pakistan</figcaption>
+      </figure>
+      <p class="mt-5 text-base leading-relaxed text-gray-700">For a closer look, <a href="https://www.youtube.com/watch?v=JJYo7u4tI3k&amp;t=209s" target="_blank" rel="noopener" class="text-peengh-teal font-semibold hover:underline">watch Unbox Bawaji’s camera samples</a> starting at 3:29. Look at how much texture survives in hair and clothing and whether bright backgrounds lose detail. Those are better clues to image quality than the megapixel count alone.</p>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="font-serif text-3xl font-medium text-peengh-navy">A slim body with a 5,200mAh battery</h2>
+      <p class="mt-4 text-base leading-relaxed text-gray-700">At 7.45mm thick, the City 200s leaves room for a 5,200mAh battery. The more obvious compromise is the 18W charging limit. That matters most if you rely on a quick top-up before heading out. If you usually charge overnight, it’s easier to live with.</p>
+    </section>
+
+    <aside class="mt-10 bg-peengh-navy text-white rounded-3xl p-6 sm:p-8">
+      <h2 class="font-serif text-3xl">Peengh verdict</h2>
+      <div class="mt-4 space-y-5 text-base leading-relaxed text-gray-200">
+        <p>At the prices above, we’d shortlist the City 200s for someone who wants a slim phone with a large screen for social feeds and video. We’d hesitate to recommend it as a work phone without considering the HD+ panel and 4GB of physical RAM, which will matter when reading dense documents or jumping between apps.</p>
+        <p>Compare physical RAM and screen resolution first. If photography is the priority, look at sample images before paying extra for a higher megapixel count.</p>
+        <p><a href="{{ url_for('smart_finder',find=1,budget=40000,priorities='camera',pta='approved') }}" class="text-peengh-amber font-semibold hover:underline">Compare PTA-approved camera phones under Rs 40,000 with Smart Finder</a></p>
+      </div>
+    </aside>
+    <footer class="mt-6 text-sm leading-relaxed text-peengh-muted"><strong>Review basis:</strong> This assessment draws on published Pakistani specifications and third-party reporting. Peengh has not independently tested camera quality, battery life or performance for this review. Prices are dated evidence, not a guarantee of current stock or checkout price.</footer>
+  </article>
+</div>
+{% endblock %}

@@ -1415,7 +1415,7 @@ def sitemap():
 
     for path in (
         url_for("home"), url_for("smart_finder"), url_for("choose_compare"),
-        *CATALOGUE_PATHS.values(), url_for("guides"), url_for("reviews"),
+        *CATALOGUE_PATHS.values(), url_for("picks"), url_for("guides"), url_for("reviews"),
         *(url_for("review", slug=review["slug"]) for review in REVIEWS),
         url_for("about"), url_for("contact"), url_for("privacy"),
     ):
@@ -1518,6 +1518,14 @@ def buying_page(slug):
 def guides():
     links=[(key,PAGES[key][0]) for key in sorted(app.config["BUYING_PAGES"]) if len(buying_data(get_db_conn(),key)[3])>=2]
     return render_template("guides.html",buying_links=links)
+
+
+@app.get("/picks")
+def picks():
+    conn = get_db_conn()
+    links = [(key, PAGES[key][0]) for key in sorted(app.config["BUYING_PAGES"])
+             if len(buying_data(conn, key)[3]) >= 2]
+    return render_template("picks.html", buying_links=links)
 
 
 @app.get("/picks/reviews")

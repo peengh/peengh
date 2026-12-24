@@ -18,7 +18,11 @@ def clean(title):
     title = re.sub(r"(\d)(Pro|Ultra|Plus|Max)\b",r"\1 \2",title or "",flags=re.I)
     title=re.sub(r"\b(?:official\s+)?pta\s+aproved\b|\baproved\b|\b(?:[12]|one|two)\s*years?\b(?:\s+(?:official|brand))?\s*(?:warranty\b)?|\b(?:at\s+)?0\s*%?\s*markup\b(?:\s+on)?(?:\s+upto\s+\d+\s+months?)?", " ",title,flags=re.I)
     title=re.sub(r"\bon\s*(?=(?:\d+\s*GB\s*)*$)"," ",title,flags=re.I)
-    return " ".join(PROMO.sub(" ",re.sub("promax","Pro Max",title,flags=re.I)).split()).strip(" -|,")
+    title = " ".join(PROMO.sub(" ",re.sub("promax","Pro Max",title,flags=re.I)).split()).strip(" -|,")
+    if title.lower().startswith("itel "):
+        title = re.sub(r"(?<=\d)S\b", "s", title)
+        title = re.sub(r"\b(A(?:50|100))c\b", r"\1C", title)
+    return title
 
 
 def capacities(value):
